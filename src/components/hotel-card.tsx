@@ -209,7 +209,7 @@ export function HotelCard({ hotel, query, priority = false, variant = "grid" }: 
         </div>
 
         {/* Pinned to the bottom so the price and button line up across cards of different heights. */}
-        <div className="mt-auto flex items-end justify-between gap-2 pt-4">
+        <div className="mt-auto pt-4">
           <div className="min-w-0">
             <div className="flex items-center gap-1.5 text-[11px] font-semibold">
               {hotel.freeCancellation ? (
@@ -229,7 +229,8 @@ export function HotelCard({ hotel, query, priority = false, variant = "grid" }: 
               <span className="block text-[11px] text-muted line-through">{shortVnd(hotel.originalPriceFrom)}</span>
             ) : null}
           </div>
-          <Link href={href} className="btn btn-outline btn-sm shrink-0">
+          {/* Own row so it never overlaps the price, whatever the card width or price length. */}
+          <Link href={href} className="btn btn-outline btn-sm mt-3 w-full">
             Xem chỗ trống
           </Link>
         </div>

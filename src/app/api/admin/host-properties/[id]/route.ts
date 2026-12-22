@@ -25,7 +25,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   if (!user) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   if (user.role !== "admin") return NextResponse.json({ error: "forbidden" }, { status: 403 });
 
-  const limit = rateLimit(`admin-host:${user.id}`, 120, 60 * 60 * 1000);
+  const limit = await rateLimit(`admin-host:${user.id}`, 120, 60 * 60 * 1000);
   if (!limit.allowed) {
     return NextResponse.json(
       { error: "rate_limited" },

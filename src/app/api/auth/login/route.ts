@@ -22,7 +22,7 @@ export async function POST(request: Request) {
   }
 
   const ip = clientIp(request);
-  const ipLimit = rateLimit(`login-ip:${ip}`, 30, 15 * 60 * 1000);
+  const ipLimit = await rateLimit(`login-ip:${ip}`, 30, 15 * 60 * 1000);
   if (!ipLimit.allowed) {
     return NextResponse.json(
       { error: "rate_limited" },
@@ -43,7 +43,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "missing_credentials" }, { status: 400 });
   }
 
-  const emailLimit = rateLimit(`login-email:${ip}:${email}`, 10, 15 * 60 * 1000);
+  const emailLimit = await rateLimit(`login-email:${ip}:${email}`, 10, 15 * 60 * 1000);
   if (!emailLimit.allowed) {
     return NextResponse.json(
       { error: "rate_limited" },

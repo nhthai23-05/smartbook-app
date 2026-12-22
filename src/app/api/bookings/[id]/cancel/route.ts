@@ -16,7 +16,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
 
-  const limit = rateLimit(`cancel-preview:${user.id}`, 120, 60 * 60 * 1000);
+  const limit = await rateLimit(`cancel-preview:${user.id}`, 120, 60 * 60 * 1000);
   if (!limit.allowed) {
     return NextResponse.json(
       { error: "rate_limited" },
@@ -55,7 +55,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
 
-  const limit = rateLimit(`cancel:${user.id}`, 20, 60 * 60 * 1000);
+  const limit = await rateLimit(`cancel:${user.id}`, 20, 60 * 60 * 1000);
   if (!limit.allowed) {
     return NextResponse.json(
       { error: "rate_limited" },

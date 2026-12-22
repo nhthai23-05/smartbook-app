@@ -10,7 +10,7 @@ async function authorize(request: Request, write: boolean) {
   if (write && !originAllowed(request)) return { response: NextResponse.json({ error: "invalid_origin" }, { status: 403 }) };
   const user = await getSessionUser();
   if (!user) return { response: NextResponse.json({ error: "unauthorized" }, { status: 401 }) };
-  const limit = rateLimit(`profile:${user.id}`, 60, 60 * 60 * 1000);
+  const limit = await rateLimit(`profile:${user.id}`, 60, 60 * 60 * 1000);
   if (!limit.allowed) {
     return { response: NextResponse.json({ error: "rate_limited" }, { status: 429, headers: { "Retry-After": String(limit.retryAfter) } }) };
   }

@@ -22,7 +22,7 @@ export async function guard(request: Request, role: "partner" | "admin" | "host"
   const user = await getSessionUser();
   if (!user) return { ok: false, response: NextResponse.json({ error: "unauthorized" }, { status: 401 }) };
   if (user.role !== role) return { ok: false, response: NextResponse.json({ error: "forbidden" }, { status: 403 }) };
-  const limit = rateLimit(`${key}:${user.id}`, 120, 60 * 60 * 1000);
+  const limit = await rateLimit(`${key}:${user.id}`, 120, 60 * 60 * 1000);
   if (!limit.allowed) {
     return {
       ok: false,

@@ -62,7 +62,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   const user = await getSessionUser();
   if (!user) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
 
-  const limit = rateLimit(`host-edit:${user.id}`, 60, 60 * 60 * 1000);
+  const limit = await rateLimit(`host-edit:${user.id}`, 60, 60 * 60 * 1000);
   if (!limit.allowed) {
     return NextResponse.json(
       { error: "rate_limited" },

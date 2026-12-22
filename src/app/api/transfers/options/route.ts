@@ -9,7 +9,7 @@ export const runtime = "nodejs";
 
 /** UC-05 step 2: vehicle types and fixed prices for a property's area. */
 export async function GET(request: Request) {
-  const limit = rateLimit(`transfer-options:${clientIp(request)}`, 60, 10 * 60 * 1000);
+  const limit = await rateLimit(`transfer-options:${clientIp(request)}`, 60, 10 * 60 * 1000);
   if (!limit.allowed) {
     return NextResponse.json({ error: "rate_limited" }, { status: 429, headers: { "Retry-After": String(limit.retryAfter) } });
   }

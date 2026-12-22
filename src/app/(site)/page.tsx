@@ -45,9 +45,11 @@ export default async function HomePage() {
 
   return (
     <>
-      <section className="relative isolate overflow-hidden bg-navy text-white">
-        <Image src="/images/hero.jpg" alt="" fill priority sizes="100vw" className="object-cover opacity-45" />
-        <div className="absolute inset-0 bg-gradient-to-r from-navy via-navy/85 to-navy/30" />
+      <section className="relative isolate bg-navy text-white">
+        <div className="absolute inset-0 overflow-hidden" aria-hidden="true">
+          <Image src="/images/hero.jpg" alt="" fill priority sizes="100vw" className="object-cover opacity-45" />
+          <div className="absolute inset-0 bg-gradient-to-r from-navy via-navy/85 to-navy/30" />
+        </div>
         <div className="container-page relative py-14 lg:py-20">
           <span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 text-xs font-semibold text-white/85 ring-1 ring-white/15">
             Đặt phòng · Đưa đón sân bay
@@ -60,7 +62,7 @@ export default async function HomePage() {
             Tìm khách sạn, resort, căn hộ và homestay trên khắp Việt Nam. So sánh giá, chọn phòng
             phù hợp và đặt chỗ chỉ trong vài phút.
           </p>
-          <div className="mt-8 max-w-5xl">
+          <div className="mt-8 max-w-6xl">
             <SearchBar destinations={destinations} initial={initial} />
           </div>
           <div className="mt-6 flex flex-wrap gap-x-6 gap-y-2 text-sm text-white/75">

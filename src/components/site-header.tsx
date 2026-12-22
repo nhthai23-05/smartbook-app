@@ -68,11 +68,6 @@ export function SiteHeader() {
         </nav>
 
         <div className="flex items-center gap-2">
-          <span className="hidden items-center gap-1.5 rounded-full border border-white/15 px-2.5 py-1.5 text-[11px] font-semibold text-white/70 md:inline-flex">
-            <Icon name="globe" size={14} />
-            VND · VI
-          </span>
-
           {user ? (
             <>
               <Link

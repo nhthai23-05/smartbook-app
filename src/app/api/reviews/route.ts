@@ -29,7 +29,7 @@ export async function POST(request: Request) {
   const user = await getSessionUser();
   if (!user) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
 
-  const limit = rateLimit(`review:${user.id}`, 10, 60 * 60 * 1000);
+  const limit = await rateLimit(`review:${user.id}`, 10, 60 * 60 * 1000);
   if (!limit.allowed) {
     return NextResponse.json(
       { error: "rate_limited" },

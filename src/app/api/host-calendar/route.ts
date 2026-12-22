@@ -23,7 +23,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
 
-  const limit = rateLimit(`calendar:${user.id}`, 240, 60 * 60 * 1000);
+  const limit = await rateLimit(`calendar:${user.id}`, 240, 60 * 60 * 1000);
   if (!limit.allowed) {
     return NextResponse.json(
       { error: "rate_limited" },

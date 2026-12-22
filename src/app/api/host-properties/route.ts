@@ -44,7 +44,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "invalid_origin" }, { status: 403 });
   }
 
-  const limit = rateLimit(`host-property:${clientIp(request)}`, 10, 60 * 60 * 1000);
+  const limit = await rateLimit(`host-property:${clientIp(request)}`, 10, 60 * 60 * 1000);
   if (!limit.allowed) {
     return NextResponse.json(
       { error: "rate_limited" },

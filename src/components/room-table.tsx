@@ -125,7 +125,10 @@ export function RoomTable({ hotel, query, availability = null }: Props) {
                       }`}
                     >
                       <Icon name={issue ? "close" : "door"} size={13} />
-                      {issue ?? `Còn ${availableCount} phòng với giá này`}
+                      {issue ??
+                        (availableCount > MAX_ROOMS
+                          ? `Còn ${availableCount} phòng với giá này · mỗi đơn đặt tối đa ${MAX_ROOMS} phòng`
+                          : `Còn ${availableCount} phòng với giá này`)}
                     </p>
                   </div>
 

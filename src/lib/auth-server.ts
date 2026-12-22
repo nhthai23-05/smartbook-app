@@ -4,6 +4,7 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { createHash, randomBytes } from "node:crypto";
 import { dbQuery } from "./db";
+import { clientIpFromHeaders } from "./request";
 import {
   SESSION_COOKIE,
   SESSION_TTL_SECONDS,
@@ -73,8 +74,7 @@ export async function requireRole(role: AppRole, nextPath = "/account") {
 export async function createSession(userId: string) {
   const token = randomBytes(32).toString("base64url");
   const requestHeaders = await headers();
-  const forwarded = requestHeaders.get("x-forwarded-for");
-  const ip = forwarded?.split(",")[0]?.trim() ?? requestHeaders.get("x-real-ip") ?? null;
+  const ip = clientIpFromHeaders(requestHeaders);
 
   await dbQuery("delete from sessions where expires_at <= now()");
   await dbQuery(

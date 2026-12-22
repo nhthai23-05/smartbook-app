@@ -21,7 +21,7 @@ export async function POST(request: Request) {
   }
 
   const ip = clientIp(request);
-  const limit = rateLimit(`register:${ip}`, 10, 60 * 60 * 1000);
+  const limit = await rateLimit(`register:${ip}`, 10, 60 * 60 * 1000);
   if (!limit.allowed) {
     return NextResponse.json(
       { error: "rate_limited" },
