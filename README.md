@@ -12,7 +12,7 @@ Nền tảng đặt phòng và quản lý chỗ nghỉ cho đồ án môn học 
 - Chi tiết chỗ nghỉ: gallery lightbox, tiện nghi, review, bản đồ OpenStreetMap thật, chính sách.
 - Bảng phòng hiển thị hết phòng/còn phòng theo ngày; tính giá + thuế/phí.
 - Đăng ký/đăng nhập, đặt nhiều loại phòng trong một booking, giữ phòng 10 phút (Redis) trong lúc xác nhận, idempotency và chống overbooking, xem/hủy booking (cả hủy từng phòng) tại `/account`.
-- Đánh giá sau khi trả phòng (một review/booking), favorites, deals và Genius đọc dữ liệu DB.
+- Đánh giá sau khi trả phòng (một review/booking), favorites đọc dữ liệu DB.
 
 ### Host
 - Onboarding 7 bước ghi đầy đủ property, phòng, tiện nghi, ảnh, chính sách vào DB trong một transaction.

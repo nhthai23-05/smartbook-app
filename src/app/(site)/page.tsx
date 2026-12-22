@@ -150,31 +150,6 @@ export default async function HomePage() {
         </div>
       </section>
 
-      <section className="container-page pb-14">
-        <div className="grid gap-4 lg:grid-cols-2">
-          <div className="relative overflow-hidden rounded-2xl bg-navy p-7 text-white">
-            <p className="text-xs font-bold uppercase tracking-[0.16em] text-gold">Ưu đãi theo mùa · minh họa</p>
-            <h2 className="mt-2 font-display text-2xl font-extrabold">Các chiến dịch theo mùa</h2>
-            <p className="mt-2 max-w-md text-sm text-white/75">
-              Tết Nguyên Đán, Giáng Sinh, Black Friday và nhiều chiến dịch khác. Nội dung minh họa, chưa áp vào giá đặt phòng.
-            </p>
-            <Link href="/deals" className="btn btn-primary mt-5">
-              Xem ưu đãi
-            </Link>
-          </div>
-          <div className="relative overflow-hidden rounded-2xl bg-sand p-7">
-            <p className="text-xs font-bold uppercase tracking-[0.16em] text-teal-dark">Genius · minh họa</p>
-            <h2 className="mt-2 font-display text-2xl font-extrabold">Chương trình khách hàng thân thiết</h2>
-            <p className="mt-2 max-w-md text-sm text-muted">
-              Ba cấp Genius mô tả các ưu đãi dự kiến. Nội dung minh họa, chưa áp vào giá đặt phòng.
-            </p>
-            <Link href="/genius" className="btn btn-dark mt-5">
-              Khám phá Genius
-            </Link>
-          </div>
-        </div>
-      </section>
-
       <section className="container-page pb-16">
         <div className="relative overflow-hidden rounded-3xl bg-navy text-white">
           <div className="grid lg:grid-cols-2">

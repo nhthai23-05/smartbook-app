@@ -9,8 +9,6 @@ import { Logo } from "./logo";
 
 const NAV: { href: string; label: string; icon: IconName }[] = [
   { href: "/", label: "Lưu trú", icon: "bed" },
-  { href: "/deals", label: "Ưu đãi", icon: "tag" },
-  { href: "/genius", label: "Genius", icon: "sparkles" },
   { href: "/favorites", label: "Đã lưu", icon: "heart" },
   { href: "/help", label: "Trợ giúp", icon: "helpCircle" },
 ];

@@ -14,8 +14,6 @@ const COLUMNS = [
   {
     title: "Khám phá",
     links: [
-      ["Ưu đãi theo mùa", "/deals"],
-      ["Genius", "/genius"],
       ["Điểm đến", "/search"],
       ["Khách sạn nổi bật", "/search?sort=rating"],
     ],
