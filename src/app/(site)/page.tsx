@@ -28,7 +28,8 @@ const VALUE_PROPS: { title: string; body: string; icon: IconName }[] = [
 ];
 
 export default async function HomePage() {
-  const hotels = await loadHotels();
+  // The catalogue barely changes, and every visit used to re-read it from the database.
+  const hotels = await loadHotels({ maxAgeMs: 30_000 });
   const initial = defaultSearchQuery();
   const featured = getFeaturedHotels(hotels, 8);
   const totalReviews = hotels.reduce((sum, hotel) => sum + (hotel.reviews.length || 8), 0);

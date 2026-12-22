@@ -57,6 +57,7 @@ export function AuthForm({ nextPath }: { nextPath: string }) {
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [consent, setConsent] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
   const [submitting, setSubmitting] = useState(false);
@@ -255,17 +256,29 @@ export function AuthForm({ nextPath }: { nextPath: string }) {
 
           <label className="block">
             <span className="label">Mật khẩu</span>
-            <input
-              className="input"
-              data-testid="auth-password"
-              type="password"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              autoComplete={mode === "login" ? "current-password" : "new-password"}
-              placeholder={mode === "register" ? "Tối thiểu 10 ký tự" : "Mật khẩu của bạn"}
-              maxLength={200}
-              {...inputProps("password")}
-            />
+            <div className="relative">
+              <input
+                className="input pr-16"
+                data-testid="auth-password"
+                type={showPassword ? "text" : "password"}
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                autoComplete={mode === "login" ? "current-password" : "new-password"}
+                placeholder={mode === "register" ? "Tối thiểu 10 ký tự" : "Mật khẩu của bạn"}
+                maxLength={200}
+                {...inputProps("password")}
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((value) => !value)}
+                aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
+                aria-pressed={showPassword}
+                data-testid="auth-password-toggle"
+                className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md px-2 py-1 text-xs font-bold text-teal-dark hover:bg-sand"
+              >
+                {showPassword ? "Ẩn" : "Hiện"}
+              </button>
+            </div>
             <FieldError id="auth-password-error" message={errors.password} />
           </label>
 

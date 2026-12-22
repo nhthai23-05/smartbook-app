@@ -150,7 +150,7 @@ export function HotelCard({ hotel, query, priority = false, variant = "grid" }: 
   }
 
   return (
-    <article className="group card card-hover min-w-0 overflow-hidden">
+    <article className="group card card-hover flex min-w-0 flex-col overflow-hidden">
       <div className="relative aspect-[4/3] overflow-hidden bg-sand">
         <Link href={href} className="absolute inset-0 z-0" aria-label={hotel.name}>
           <Image
@@ -171,7 +171,7 @@ export function HotelCard({ hotel, query, priority = false, variant = "grid" }: 
         <FavoriteButton hotelId={hotel.id} className="absolute right-3 top-3 z-20" />
       </div>
 
-      <div className="p-4">
+      <div className="flex flex-1 flex-col p-4">
         <div className="flex items-center gap-1.5 text-xs font-semibold text-muted">
           <Icon name="mapPin" size={13} />
           {hotel.destination.name} · {distanceFromCenter(hotel.distanceToCenterKm)}
@@ -208,7 +208,8 @@ export function HotelCard({ hotel, query, priority = false, variant = "grid" }: 
           ))}
         </div>
 
-        <div className="mt-4 flex items-end justify-between gap-2">
+        {/* Pinned to the bottom so the price and button line up across cards of different heights. */}
+        <div className="mt-auto flex items-end justify-between gap-2 pt-4">
           <div className="min-w-0">
             <div className="flex items-center gap-1.5 text-[11px] font-semibold">
               {hotel.freeCancellation ? (
