@@ -32,6 +32,49 @@ export function createSmtpTransport(env: Record<string, string | undefined> = pr
   };
 }
 
+/** "SmartBook <mail@example.com>" -> { name, email }; a bare address has no name. */
+function parseSender(value: string) {
+  const match = /^\s*(.*?)\s*<([^<>]+)>\s*$/.exec(value);
+  return match ? { name: match[1].replace(/^"|"$/g, "") || undefined, email: match[2].trim() } : { name: undefined, email: value.trim() };
+}
+
+/**
+ * Email over HTTPS through Brevo's API. Railway's Free, Trial and Hobby plans block SMTP, so this is
+ * the way to send mail from there. The sender address must be verified in the Brevo account.
+ */
+export function createBrevoTransport(
+  env: Record<string, string | undefined> = process.env,
+  doFetch: typeof fetch = (input, init) => fetch(input, init),
+): EmailTransport | null {
+  const apiKey = env.BREVO_API_KEY;
+  const from = env.EMAIL_FROM || env.SMTP_FROM;
+  if (!apiKey || !from) return null;
+  const sender = parseSender(from);
+  return {
+    async send(message) {
+      const response = await doFetch("https://api.brevo.com/v3/smtp/email", {
+        method: "POST",
+        headers: { "api-key": apiKey, "content-type": "application/json", accept: "application/json" },
+        body: JSON.stringify({
+          sender: sender.name ? { name: sender.name, email: sender.email } : { email: sender.email },
+          to: [{ email: message.to }],
+          subject: message.subject,
+          textContent: message.text,
+        }),
+        signal: AbortSignal.timeout(15_000),
+      });
+      const body = (await response.json().catch(() => ({}))) as { messageId?: string; message?: string; code?: string };
+      if (!response.ok) throw new Error(`brevo ${response.status}: ${body.message ?? body.code ?? "request failed"}`);
+      return { ref: String(body.messageId ?? "brevo") };
+    },
+  };
+}
+
+/** HTTPS email (Brevo) when BREVO_API_KEY is set, otherwise SMTP, otherwise nothing: mail stays queued. */
+export function createEmailTransport(env: Record<string, string | undefined> = process.env): EmailTransport | null {
+  return createBrevoTransport(env) ?? createSmtpTransport(env);
+}
+
 /** The simulated SMS provider: records the text in the log and returns a reference. */
 export function createSimulatedSms(log: (line: string) => void = (line) => console.info(line)): SmsTransport {
   let counter = 0;

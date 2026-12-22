@@ -50,6 +50,27 @@ try {
   assert.equal(transports.smtpConfigured({}), false);
   assert.equal(transports.createSmtpTransport({}), null, "no SMTP settings, no transport");
   assert.equal(transports.smtpConfigured({ SMTP_HOST: "smtp.example.test", SMTP_FROM: "a@example.test" }), true);
+  // Email over HTTPS (Brevo) for hosts that block SMTP, such as Railway Hobby.
+  assert.equal(transports.createBrevoTransport({}), null, "no API key, no HTTPS transport");
+  assert.equal(transports.createBrevoTransport({ BREVO_API_KEY: "k" }), null, "a sender is required");
+  assert.equal(transports.createEmailTransport({}), null, "nothing configured, mail stays queued");
+  const sent = [];
+  const brevo = transports.createBrevoTransport(
+    { BREVO_API_KEY: "secret-key", SMTP_FROM: "SmartBook <sender@example.test>" },
+    async (url, init) => { sent.push({ url, init }); return Response.json({ messageId: "<m1@brevo>" }, { status: 201 }); },
+  );
+  assert.equal((await brevo.send({ to: "guest@example.test", subject: "Xin chào", text: "Nội dung" })).ref, "<m1@brevo>");
+  assert.equal(sent[0].url, "https://api.brevo.com/v3/smtp/email");
+  assert.equal(sent[0].init.headers["api-key"], "secret-key");
+  assert.equal(sent[0].init.body, JSON.stringify({
+    sender: { name: "SmartBook", email: "sender@example.test" }, to: [{ email: "guest@example.test" }], subject: "Xin chào", textContent: "Nội dung",
+  }));
+  const refused = transports.createBrevoTransport(
+    { BREVO_API_KEY: "k", EMAIL_FROM: "sender@example.test" },
+    async () => Response.json({ code: "unauthorized", message: "Key not found" }, { status: 401 }),
+  );
+  await assert.rejects(refused.send({ to: "g@example.test", subject: "s", text: "t" }), /brevo 401: Key not found/);
+  assert.ok(transports.createEmailTransport({ BREVO_API_KEY: "k", SMTP_FROM: "a@example.test", SMTP_HOST: "smtp.example.test" }), "the API wins over SMTP when both are set");
   console.log("PASS  every template renders and SMTP is optional");
 
   // ---------------------------------------------------------------- delivery

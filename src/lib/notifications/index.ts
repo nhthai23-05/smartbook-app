@@ -1,6 +1,6 @@
 import "server-only";
 import { queueReminders } from "./reminders";
-import { createSimulatedSms, createSmtpTransport, type EmailTransport, type SmsTransport } from "./transports";
+import { createEmailTransport, createSimulatedSms, type EmailTransport, type SmsTransport } from "./transports";
 import { deliverPending } from "./worker";
 
 let smtp: EmailTransport | null | undefined;
@@ -11,7 +11,7 @@ let sms: SmsTransport | undefined;
  * settings, e-mails stay queued and only the simulated SMS channel runs.
  */
 export async function runNotifications(options: { now?: Date; email?: EmailTransport | null; sms?: SmsTransport } = {}) {
-  if (smtp === undefined) smtp = createSmtpTransport();
+  if (smtp === undefined) smtp = createEmailTransport();
   sms ??= createSimulatedSms();
   const reminders = await queueReminders(options.now);
   const delivery = await deliverPending({
