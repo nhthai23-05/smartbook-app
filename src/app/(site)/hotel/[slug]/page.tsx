@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { stayLimitError } from "@/lib/format";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { RoomTable } from "@/components/room-table";
@@ -15,7 +16,7 @@ import { parseSearchQuery } from "@/lib/search";
 import { AlternativesPanel, dateLabel } from "@/components/alternatives-panel";
 import { nightlyAround } from "@/lib/alternatives";
 import { suggestDates } from "@/lib/alternatives-plan";
-import { cheapestRoom, stayParams } from "@/lib/room-selection";
+import { roomOffer, stayParams } from "@/lib/room-selection";
 import {
   distanceFromCenter,
   formatDate,
@@ -70,6 +71,15 @@ export default async function HotelPage({
   const hotel = await loadHotelBySlug(slug);
   if (!hotel) notFound();
   const query = parseSearchQuery(sp);
+  const limit = stayLimitError(query.checkin, query.checkout);
+  if (limit) {
+    return (
+      <div className="container-page py-8">
+        <p role="alert" className="mb-4 font-semibold text-coral-dark">{limit.message}</p>
+        <Link href="/search" className="btn btn-outline btn-sm">Chọn lại ngày</Link>
+      </div>
+    );
+  }
   let roomAvailability: Record<string, number> | null = null;
   if (hasDatabase()) {
     try {
@@ -78,7 +88,7 @@ export default async function HotelPage({
       console.error("[hotel] availability lookup failed:", error);
     }
   }
-  const offer = cheapestRoom(hotel.rooms, query, roomAvailability);
+  const offer = roomOffer(hotel.rooms, query.rooms, query.adults + query.children, roomAvailability);
   // BR-03: nothing is free for these dates, so look at the days around them.
   let dateLinks: { href: string; label: string; note?: string }[] = [];
   if (!offer && roomAvailability !== null) {
@@ -86,7 +96,7 @@ export default async function HotelPage({
       const nightly = await nightlyAround(hotel.id, query.checkin, query.checkout);
       dateLinks = suggestDates({
         nightly, checkin: query.checkin, checkout: query.checkout, today: todayISO(),
-        ok: (available) => cheapestRoom(hotel.rooms, query, available) !== null,
+        ok: (available) => roomOffer(hotel.rooms, query.rooms, query.adults + query.children, available) !== null,
       }).map((item) => ({
         href: `/hotel/${hotel.slug}?${stayParams({ ...query, checkin: item.checkin, checkout: item.checkout })}#rooms`,
         label: dateLabel(item.checkin, item.checkout),

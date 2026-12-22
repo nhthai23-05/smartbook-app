@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { stayLimitError } from "@/lib/format";
 import Link from "next/link";
 import { SearchBar } from "@/components/search-bar";
 import { HotelCard } from "@/components/hotel-card";
@@ -47,6 +48,15 @@ export async function generateMetadata({
 export default async function SearchPage({ searchParams }: { searchParams: SearchParams }) {
   const params = await searchParams;
   const query = parseSearchQuery(params);
+  const limit = stayLimitError(query.checkin, query.checkout);
+  if (limit) {
+    return (
+      <div className="container-page py-8">
+        <p role="alert" className="mb-4 font-semibold text-coral-dark">{limit.message}</p>
+        <SearchBar key={JSON.stringify(query)} destinations={destinations} initial={query} variant="compact" />
+      </div>
+    );
+  }
   // The catalog and the availability lookup do not depend on each other, so run them together:
   // each is a separate round trip to the database.
   const [hotels, availablePrices] = await Promise.all([
@@ -147,7 +157,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
     <div className="bg-cream">
       <section className="border-b border-line bg-sand/80">
         <div className="container-page py-4">
-          <SearchBar destinations={destinations} initial={query} variant="compact" />
+          <SearchBar key={JSON.stringify(query)} destinations={destinations} initial={query} variant="compact" />
         </div>
       </section>
 
@@ -177,7 +187,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
               <span>{formatDate(query.checkin)} → {formatDate(query.checkout)}</span>
               <span>·</span>
               <span>{query.adults + query.children} khách · {query.rooms} phòng</span>
-              {availablePrices ? (
+              {availablePrices && paged.total === 0 ? null : availablePrices ? (
                 <>
                   <span>·</span>
                   <span className="inline-flex items-center gap-1 font-semibold text-teal-dark">
@@ -232,7 +242,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
         ) : null}
 
         <div className="mt-5 grid gap-6 lg:grid-cols-[276px_1fr]">
-          <FacetSidebar facets={facets} query={query} />
+          <FacetSidebar key={`${query.minPrice}:${query.maxPrice}`} facets={facets} query={query} />
 
           <div>
             {paged.items.length > 0 ? (

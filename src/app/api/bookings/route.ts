@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { dbQuery, hasDatabase } from "@/lib/db";
-import { addDaysISO, parseISODate, todayISO } from "@/lib/format";
+import { MAX_ADVANCE_DAYS, MAX_NIGHTS, addDaysISO, parseISODate, todayISO } from "@/lib/format";
 import { getSessionUser } from "@/lib/auth-server";
 import { saveGuestProfile } from "@/lib/guest-profile";
 import {
@@ -138,13 +138,13 @@ export async function POST(request: Request) {
   }
   const totalRooms = rooms.reduce((sum, room) => sum + room.quantity, 0);
   if (rooms.length) {
-    if (!parseISODate(checkIn) || !parseISODate(checkOut) || nights < 1 || nights > 30) {
+    if (!parseISODate(checkIn) || !parseISODate(checkOut) || nights < 1 || nights > MAX_NIGHTS) {
       return NextResponse.json({ error: "invalid_dates" }, { status: 400 });
     }
     if (checkIn < todayISO()) {
       return NextResponse.json({ error: "past_check_in" }, { status: 400 });
     }
-    if (checkIn > addDaysISO(todayISO(), 730)) {
+    if (checkIn > addDaysISO(todayISO(), MAX_ADVANCE_DAYS)) {
       return NextResponse.json({ error: "too_far_in_advance" }, { status: 400 });
     }
     if (

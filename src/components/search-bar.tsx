@@ -8,9 +8,11 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from "react";
+import { LIMITS } from "@/lib/search";
+import { stayLimitError, todayISO } from "@/lib/format";
 import type { SearchQuery } from "@/lib/types";
 import { Icon, type IconName } from "./icons";
-import { DateField, addDays, isoToParts, parseDate, toISODate, type DateParts } from "./date-input";
+import { DateField, addDays, isoToParts, parseDate, type DateParts } from "./date-input";
 
 type Destination = { slug: string; name: string };
 
@@ -19,13 +21,6 @@ type Props = {
   initial?: Partial<SearchQuery>;
   variant?: "hero" | "compact";
 };
-
-// Limits of the three counters in the guest picker.
-const LIMITS = {
-  adults: { min: 1, max: 50, noun: "người lớn" },
-  children: { min: 0, max: 20, noun: "trẻ em" },
-  rooms: { min: 1, max: 50, noun: "phòng" },
-} as const;
 
 type CounterKey = keyof typeof LIMITS;
 
@@ -159,8 +154,8 @@ export function SearchBar({ destinations, initial, variant = "hero" }: Props) {
   const [guestOpen, setGuestOpen] = useState(false);
   const guestRef = useRef<HTMLDivElement>(null);
   const guestTriggerRef = useRef<HTMLButtonElement>(null);
-  // Ngày hôm nay theo giờ máy người dùng; phía máy chủ trả "" để không lệch khi hydrate.
-  const today = useSyncExternalStore(subscribeNothing, () => toISODate(new Date()), () => "");
+  // Ngày hôm nay theo giờ Việt Nam. Máy chủ trả "" để tránh lệch khi hydrate.
+  const today = useSyncExternalStore(subscribeNothing, todayISO, () => "");
 
   const touch = (name: string) => setTouched((current) => ({ ...current, [name]: true }));
   const setCount = (key: CounterKey, text: string) => setCounts((current) => ({ ...current, [key]: text }));
@@ -182,6 +177,9 @@ export function SearchBar({ destinations, initial, variant = "hero" }: Props) {
   else if (checkoutIso && checkinIso && checkoutIso <= checkinIso) {
     checkoutError = "Ngày trả phòng phải sau ngày nhận phòng.";
   }
+  const limit = stayLimitError(checkinIso, checkoutIso, today);
+  if (limit?.field === "checkin") checkinError = limit.message;
+  if (limit?.field === "checkout") checkoutError = limit.message;
 
   function changeCheckin(parts: DateParts) {
     setCheckinParts(parts);

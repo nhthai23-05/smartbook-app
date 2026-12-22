@@ -241,10 +241,17 @@ async function scenarios(label, store) {
     overrides: { "./db": {}, "./holds": { getHoldStore() {}, HoldStoreUnavailableError: class extends Error {}, nightsOf: () => [] } },
   });
   const { refundFor } = load("src/lib/booking.ts");
+  const start = Date.parse("2030-01-10T14:00:00+07:00");
+  for (const [hours, full, below] of [[48, 1000, 500], [24, 500, 0]]) {
+    const boundary = start - hours * 3600000;
+    assert.equal(refundFor(1000, "2030-01-10", true, boundary - 60000), full);
+    assert.equal(refundFor(1000, "2030-01-10", true, boundary), full);
+    assert.equal(refundFor(1000, "2030-01-10", true, boundary + 60000), below);
+  }
   const at = (text) => Date.parse(text);
-  assert.equal(refundFor(1000, "2030-01-10", true, at("2030-01-07T23:00:00Z")), 1000, "49 hours ahead");
-  assert.equal(refundFor(1000, "2030-01-10", true, at("2030-01-08T23:00:00Z")), 500, "25 hours ahead");
-  assert.equal(refundFor(1000, "2030-01-10", true, at("2030-01-09T12:00:00Z")), 0, "12 hours ahead");
+  assert.equal(refundFor(1000, "2030-01-10", true, at("2030-01-08T06:00:00Z")), 1000, "49 hours ahead");
+  assert.equal(refundFor(1000, "2030-01-10", true, at("2030-01-09T06:00:00Z")), 500, "25 hours ahead");
+  assert.equal(refundFor(1000, "2030-01-10", true, at("2030-01-09T19:00:00Z")), 0, "12 hours ahead");
   assert.equal(refundFor(1000, "2030-01-10", false, at("2030-01-01T00:00:00Z")), 0, "non-refundable rate");
   console.log("PASS  refund policy tiers");
 }

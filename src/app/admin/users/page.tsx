@@ -69,7 +69,7 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: S
             </tr>
           </thead>
           <tbody>
-            {filtered.slice(0, 200).map((user) => (
+            {filtered.map((user) => (
               <tr key={user.id} className="border-t border-line align-top">
                 <td className="px-4 py-3">
                   <p className="font-semibold">{user.fullName}</p>

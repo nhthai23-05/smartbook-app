@@ -24,11 +24,33 @@ export function roomIssue(room: RoomType, query: SearchQuery, availability: Avai
   return null;
 }
 
-export function cheapestRoom(rooms: RoomType[], query: SearchQuery, availability: Availability) {
-  return rooms.reduce<RoomType | null>((best, room) => {
-    if (roomIssue(room, query, availability)) return best;
-    return !best || room.price < best.price ? room : best;
-  }, null);
+export type RoomOffer = Pick<RoomType, "id" | "price" | "maxGuests" | "roomsLeft">;
+
+// Keep a single rate when possible. Otherwise the largest capacities give a
+// feasible mix whenever any combination of exactly this many rooms fits.
+export function roomOffer(rooms: RoomOffer[], count: number, guests: number, availability: Availability = null) {
+  if (count < 1 || count > MAX_ROOMS || guests > MAX_GUESTS) return null;
+  const stock = (room: RoomOffer) => availability === null ? room.roomsLeft : (availability[room.id] ?? 0);
+  const options = rooms.filter((room) => stock(room) > 0);
+  const single = options
+    .filter((room) => stock(room) >= count && room.maxGuests * count >= guests)
+    .sort((a, b) => a.price - b.price || a.id.localeCompare(b.id))[0];
+  if (single) return { price: single.price, selection: { [single.id]: count } };
+
+  const selection: Selection = {};
+  let remaining = count;
+  let capacity = 0;
+  let price = Infinity;
+  options.sort((a, b) => b.maxGuests - a.maxGuests || a.price - b.price || a.id.localeCompare(b.id));
+  for (const room of options) {
+    const quantity = Math.min(remaining, stock(room));
+    selection[room.id] = quantity;
+    capacity += quantity * room.maxGuests;
+    price = Math.min(price, room.price);
+    remaining -= quantity;
+    if (!remaining) return capacity >= guests ? { price, selection } : null;
+  }
+  return null;
 }
 
 export function stayParams(query: SearchQuery) {

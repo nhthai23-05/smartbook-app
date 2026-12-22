@@ -66,6 +66,7 @@ imports["@/lib/guest-profile"] = { getGuestProfile: async () => null };
 imports["@/components/booking-form"] = load("components/booking-form.tsx");
 
 const hotel = {
+  distanceToCenterKm: 1.5,
   id: "demo", slug: "demo", name: "Demo", destination: { name: "Demo", slug: "demo" },
   rating: 9, stars: 3, type: "hotel", amenities: [], highlights: [], reviews: [], policies: {},
   images: [{ url: "/demo.jpg" }], priceFrom: 50000,
@@ -145,7 +146,7 @@ assert.match(mixed, /Suite/);
 assert.doesNotMatch(
   await render(Checkout, { ...search, rooms: "6", sel: "twin:1,suite:5" }),
   /booking-submit/,
-  "no more than five rooms in one booking",
+  "five suites exceed the four available",
 );
 assert.doesNotMatch(
   await render(Checkout, { ...search, rooms: "3", sel: "twin:1,one:2" }),
@@ -155,7 +156,13 @@ assert.doesNotMatch(
 
 assert.doesNotMatch(await render(Checkout, { ...order, sel: "small:2" }), /booking-submit/);
 assert.doesNotMatch(await render(Detail, { ...search, adults: "8" }), /room-book/);
-assert.doesNotMatch(await render(Checkout, { ...order, sel: "suite:4", adults: "8" }), /booking-submit/);
+assert.match(await render(Checkout, { ...order, sel: "suite:4", adults: "8" }), /booking-submit/);
+assert.match(await render(Checkout, { ...order, sel: "suite:4,twin:2", adults: "9" }), /6 phòng · 10 khách/);
+assert.doesNotMatch(await render(Checkout, { ...order, sel: "suite:4", adults: "17" }), /booking-submit/);
+for (const Page of [Search, Detail, Checkout]) {
+  assert.match(await render(Page, { ...order, checkout: format.addDaysISO(checkin, 31) }), /30 đêm/);
+  assert.match(await render(Page, { ...order, checkin: format.addDaysISO(format.todayISO(), 731) }), /730 ngày/);
+}
 
 stock = { ...stock, twin: 1 };
 const changed = await render(Checkout, afterLogin);
@@ -164,5 +171,8 @@ assert.deepEqual(paramsFrom(changed, "/hotel/demo?"), search);
 assert.equal(paramsFrom(await render(Detail, search), "/booking/demo?").sel, "suite:2");
 stock = { one: 1, small: 3, twin: 1 }; // missing room type is unavailable
 const shortage = await render(Detail, search);
-assert.doesNotMatch(shortage, /room-book/);
+assert.match(shortage, /room-book/);
+assert.equal(paramsFrom(shortage, "/booking/demo?").sel, "one:1,twin:1");
+stock = { small: 3 };
+assert.doesNotMatch(await render(Detail, search), /room-book/);
 console.log("PASS  search → detail → checkout: quantity, guests, pricing, login return URL and inventory changes");

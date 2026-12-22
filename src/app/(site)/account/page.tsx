@@ -26,9 +26,7 @@ export default async function AccountPage() {
       booking.checkIn >= today &&
       !["cancelled", "expired", "unfulfillable"].includes(booking.status),
   );
-  const spent = bookings
-    .filter((booking) => booking.status === "confirmed" || booking.status === "completed")
-    .reduce((sum, booking) => sum + booking.total, 0);
+  const spent = bookings.reduce((sum, booking) => sum + booking.netPaid, 0);
 
   return (
     <div className="container-page py-8">
@@ -194,23 +192,28 @@ export default async function AccountPage() {
 
                 {booking.status === "cancelled" || booking.status === "partially_cancelled" ? (
                   <p className="mt-3 text-xs text-muted">
-                    Đã hủy{booking.cancelledAt ? ` lúc ${new Date(booking.cancelledAt).toLocaleString("vi-VN")}` : ""}.
+                    {booking.status === "partially_cancelled" ? "Đã hủy một phần" : "Đã hủy"}{booking.cancelledAt ? ` lúc ${new Date(booking.cancelledAt).toLocaleString("vi-VN")}` : ""}.
                     {booking.refundTotal ? ` Hoàn dự kiến: ${vnd(booking.refundTotal)}.` : ""}
                   </p>
                 ) : null}
 
-                {booking.checkIn >= today && (booking.status === "confirmed" ||
-                  booking.status === "partially_cancelled" ||
-                  booking.status === "pending_payment") ? (
+                {booking.status === "pending_payment" ||
+                  (booking.canCancel && ["confirmed", "partially_cancelled"].includes(booking.status)) ? (
                   <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3">
                     <p className="text-[11px] text-muted">
-                      {booking.refundable === false
-                        ? "Hạng phòng không hoàn tiền."
-                        : booking.rooms === 0
+                      {booking.status === "pending_payment"
+                        ? "Có thể hủy toàn bộ đơn trước khi thanh toán."
+                        : booking.rooms === 0 || booking.checkIn <= today
                           ? "Hủy trước giờ đón 48 giờ: hoàn 100% dự kiến · trước 24 giờ: hoàn 50%."
-                          : "Hủy trước 48 giờ: hoàn 100% dự kiến · trước 24 giờ: hoàn 50%."}
+                          : booking.refundable === false
+                            ? "Hạng phòng không hoàn tiền."
+                            : "Hủy trước 48 giờ: hoàn 100% dự kiến · trước 24 giờ: hoàn 50%."}
                     </p>
-                    <CancelBookingButton bookingId={booking.id} code={booking.code} rideOnly={booking.rooms === 0} />
+                    <CancelBookingButton
+                      bookingId={booking.id}
+                      code={booking.code}
+                      rideOnly={booking.rooms === 0 || (booking.status !== "pending_payment" && booking.checkIn <= today)}
+                    />
                   </div>
                 ) : null}
 
@@ -221,8 +224,8 @@ export default async function AccountPage() {
                 ) : null}
 
                 {!booking.reviewId &&
-                booking.checkOut < today &&
-                (booking.status === "confirmed" || booking.status === "completed") ? (
+                booking.hasStay && booking.checkOut <= today &&
+                ["confirmed", "completed", "partially_cancelled"].includes(booking.status) ? (
                   <ReviewForm bookingId={booking.id} hotelName={booking.hotelName} />
                 ) : null}
               </article>

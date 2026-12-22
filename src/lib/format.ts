@@ -106,10 +106,25 @@ export function formatDateShort(value: string) {
   return new Intl.DateTimeFormat("vi-VN", { day: "2-digit", month: "2-digit", timeZone: "UTC" }).format(date);
 }
 
+export function vietnamLocalTime(ms: number) {
+  return new Date(ms + 7 * 3_600_000).toISOString().slice(0, 16);
+}
+
 export function todayISO() {
-  const now = new Date();
-  const local = new Date(now.getTime() - now.getTimezoneOffset() * 60_000);
-  return local.toISOString().slice(0, 10);
+  return vietnamLocalTime(Date.now()).slice(0, 10);
+}
+
+export const MAX_NIGHTS = 30;
+export const MAX_ADVANCE_DAYS = 730;
+
+export function stayLimitError(checkin: string, checkout: string, today = todayISO()) {
+  if (today && checkin > addDaysISO(today, MAX_ADVANCE_DAYS)) {
+    return { field: "checkin", message: `Chỉ được đặt trước tối đa ${MAX_ADVANCE_DAYS} ngày.` };
+  }
+  if (nightsBetween(checkin, checkout) > MAX_NIGHTS) {
+    return { field: "checkout", message: `Mỗi lần đặt tối đa ${MAX_NIGHTS} đêm.` };
+  }
+  return null;
 }
 
 export function addDaysISO(value: string, days: number) {

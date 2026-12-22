@@ -139,7 +139,7 @@ export default async function AdminPropertiesPage({ searchParams }: { searchPara
               </tr>
             </thead>
             <tbody>
-              {filtered.slice(0, 60).map((hotel) => (
+              {filtered.map((hotel) => (
                 <tr key={hotel.id} className="border-t border-line">
                   <td className="px-4 py-3">
                     <Link href={`/hotel/${hotel.slug}`} className="font-semibold hover:text-teal-dark">

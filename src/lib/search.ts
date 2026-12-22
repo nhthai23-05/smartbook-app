@@ -3,6 +3,13 @@ import { addDaysISO, hotelTypeLabels, isValidISODate, todayISO, typeLabel } from
 
 export const PAGE_SIZE = 12;
 
+// Limits of the three counters in the guest picker.
+export const LIMITS = {
+  adults: { min: 1, max: 50, noun: "người lớn" },
+  children: { min: 0, max: 20, noun: "trẻ em" },
+  rooms: { min: 1, max: 50, noun: "phòng" },
+} as const;
+
 const SORT_KEYS: SortKey[] = ["recommended", "price_asc", "price_desc", "rating", "distance"];
 
 export function defaultSearchQuery(): SearchQuery {
@@ -77,9 +84,9 @@ export function parseSearchQuery(params: Record<string, string | string[] | unde
     destination: (first(params.destination) ?? defaults.destination).trim().slice(0, 100),
     checkin,
     checkout,
-    adults: asInteger(params.adults, defaults.adults, 1, 8),
-    children: asInteger(params.children, defaults.children, 0, 6),
-    rooms: asInteger(params.rooms, defaults.rooms, 1, 5),
+    adults: asInteger(params.adults, defaults.adults, LIMITS.adults.min, LIMITS.adults.max),
+    children: asInteger(params.children, defaults.children, LIMITS.children.min, LIMITS.children.max),
+    rooms: asInteger(params.rooms, defaults.rooms, LIMITS.rooms.min, LIMITS.rooms.max),
     minPrice,
     maxPrice,
     stars: csv(params.stars),

@@ -72,16 +72,21 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   let reason = "";
   let itemIds: string[] | undefined;
   try {
-    const body = (await request.json()) as Record<string, unknown>;
+    const raw = await request.text();
+    const body = raw ? JSON.parse(raw) : {};
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return NextResponse.json({ error: "invalid_json" }, { status: 400 });
+    }
     reason = typeof body.reason === "string" ? body.reason.trim().slice(0, 500) : "";
-    if (Array.isArray(body.itemIds)) {
-      itemIds = body.itemIds.filter((item): item is string => typeof item === "string");
-      if (itemIds.some((item) => !UUID.test(item))) {
+    if ("itemIds" in body) {
+      if (!Array.isArray(body.itemIds) || !body.itemIds.length ||
+          body.itemIds.some((item: unknown) => typeof item !== "string" || !UUID.test(item))) {
         return NextResponse.json({ error: "invalid_item_id" }, { status: 400 });
       }
+      itemIds = body.itemIds;
     }
   } catch {
-    // No body is a full cancellation.
+    return NextResponse.json({ error: "invalid_json" }, { status: 400 });
   }
 
   try {

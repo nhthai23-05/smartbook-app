@@ -53,14 +53,17 @@ export async function hostReport(hostId: string, period: Period): Promise<HostRe
   if (!ids.length) return blank;
 
   // Stays that start in the period; pending, expired and moved items never counted as sales.
-  const items = await dbQuery<{ hotel_id: string; status: string; qty: number; value: number }>(
-    `select rt.hotel_id, i.status, i.quantity::int as qty,
-            (i.line_total + i.tax_total - i.refund_total)::int as value
+  const items = await dbQuery<{ hotel_id: string; status: string; value: number }>(
+    `select rt.hotel_id,
+            case when bool_and(i.status = 'CANCELLED') then 'CANCELLED' else 'SOLD' end as status,
+            sum(i.line_total + i.tax_total - i.refund_total)
+              filter (where i.status <> 'CANCELLED')::float8 as value
      from booking_items i
      join room_types rt on rt.id = i.room_type_id
      where i.item_type = 'ROOM' and rt.hotel_id = any($1::uuid[])
        and i.status in ('CONFIRMED', 'COMPLETED', 'CANCELLED')
-       and i.check_in between $2::date and $3::date`,
+       and i.check_in between $2::date and $3::date
+     group by rt.hotel_id, i.booking_id`,
     [ids, period.from, period.to],
   );
   const sold = items.filter((item) => item.status !== "CANCELLED");

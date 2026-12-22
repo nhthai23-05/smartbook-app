@@ -87,7 +87,7 @@ export function stayDates(checkIn: string, checkOut: string) {
 /** Cancellation policy of section 2.2.4: 100% at 48 h, 50% at 24 h, otherwise nothing. */
 export function refundFor(total: number, checkIn: string, refundable: boolean, now = Date.now()) {
   const date = parseISODate(checkIn);
-  return refundForStart(total, date ? date.getTime() : null, refundable, now);
+  return refundForStart(total, date ? Date.parse(`${checkIn}T14:00:00+07:00`) : null, refundable, now);
 }
 
 /** The same rule counted from an exact instant: the pickup time of a ride item. */
@@ -699,11 +699,17 @@ export async function cancelBookingItems(input: CancelInput) {
       item.item_type === "RIDE"
         ? new Date(item.pickup_time!).getTime() <= Date.now()
         : item.check_in! <= todayISO();
-    const wanted = input.itemIds?.length ? new Set(input.itemIds) : null;
+    const wanted = input.itemIds ? new Set(input.itemIds) : null;
     if (wanted && ![...wanted].every((id) => open.rows.some((item) => item.id === id))) {
       throw new BookingError("item_not_cancellable", 409);
     }
-    const targets = open.rows.filter((item) => !wanted || wanted.has(item.id));
+    if (pendingPayment && wanted && wanted.size !== open.rows.length) {
+      throw new BookingError("pending_full_cancellation_only", 409);
+    }
+    // A preview may omit started services. A write must honor the exact selection.
+    const targets = open.rows.filter((item) =>
+      wanted ? wanted.has(item.id) : !input.dryRun || pendingPayment || !started(item),
+    );
     if (!targets.length) throw new BookingError("not_cancellable", 409);
     if (!pendingPayment && targets.some(started)) {
       throw new BookingError("cannot_cancel_after_checkin", 409);
@@ -744,8 +750,11 @@ export async function cancelBookingItems(input: CancelInput) {
       });
     }
 
-    const stillOpen = open.rows.length - targets.length;
-    const status = stillOpen > 0 ? "partially_cancelled" : "cancelled";
+    // A completed ride is no longer open, but is still part of the paid booking.
+    const hasRemaining = open.rows.length > targets.length || (!pendingPayment && (
+      await client.query("select 1 from booking_items where booking_id = $1 and status = 'COMPLETED' limit 1", [input.bookingId])
+    ).rows.length > 0);
+    const status = hasRemaining ? "partially_cancelled" : "cancelled";
     const updated = await client.query<{
       id: string;
       code: string;

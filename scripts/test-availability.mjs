@@ -33,6 +33,7 @@ try {
   const holdStore = createMemoryHoldStore();
   const { getAvailableHotelPrices, getRoomAvailability, getHotelFull, getHotelSummaries } = load("db", {
     "server-only": {},
+    "./room-selection": load("room-selection"),
     "./booking-sql": load("booking-sql"),
     "./holds": { getHoldStore: () => holdStore },
     pg: { Pool: class { query(sql, args) { return pg.query(sql, args); } } },
@@ -70,6 +71,9 @@ try {
   assert.equal(prices.has("draft"), false);
   assert.equal((await getAvailableHotelPrices(start, end, 2, 3)).has("main"), false);
   assert.equal((await getAvailableHotelPrices(start, start, 1, 2)).size, 0);
+  assert.equal((await getAvailableHotelPrices(start, end, 3, 7)).has("dual"), false, "closed middle night prevents a mix");
+  assert.equal((await getAvailableHotelPrices(start, "2027-01-02", 3, 7)).get("dual"), 50);
+  assert.equal((await getAvailableHotelPrices(start, "2027-01-02", 3, 9)).has("dual"), false);
   const group = await getAvailableHotelPrices(start, end, 1, 3);
   assert.equal(group.has("main"), false, "room capacity matters");
   assert.equal(group.get("dual"), 100);

@@ -67,15 +67,18 @@ export async function POST(request: Request) {
         hotel_id: string;
         check_out: string;
         status: string;
+        has_stay: boolean;
       }>(
-        `select id, user_id, hotel_id, check_out::text as check_out, status
-         from bookings where id = $1 for update`,
+        `select id, user_id, hotel_id, check_out::text as check_out, status,
+                exists (select 1 from booking_items i where i.booking_id = b.id
+                        and i.item_type = 'ROOM' and i.status in ('CONFIRMED', 'COMPLETED')) as has_stay
+         from bookings b where id = $1 for update`,
         [bookingId],
       );
       const booking = rows.rows[0];
       if (!booking) throw new ReviewError("booking_not_found", 404);
       if (booking.user_id !== user.id) throw new ReviewError("forbidden", 403);
-      if (!["confirmed", "completed"].includes(booking.status)) {
+      if (!booking.has_stay || !["confirmed", "completed", "partially_cancelled"].includes(booking.status)) {
         throw new ReviewError("booking_not_eligible", 409);
       }
       if (booking.check_out > todayISO()) {

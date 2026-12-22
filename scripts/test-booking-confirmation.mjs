@@ -76,6 +76,7 @@ try {
     },
     "next/navigation": { redirect: (url) => { throw new Error(url); } },
     "node:crypto": { createHash },
+    "./request": { clientIpFromHeaders: () => null },
     "./db": db,
     "./auth-shared": load("lib/auth-shared.ts"),
   });

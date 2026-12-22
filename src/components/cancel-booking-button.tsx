@@ -5,6 +5,7 @@ import { useState } from "react";
 import { vnd } from "@/lib/format";
 
 const ERRORS: Record<string, string> = {
+  pending_full_cancellation_only: "Đơn chờ thanh toán chỉ có thể hủy toàn bộ.",
   already_cancelled: "Đặt phòng này đã được hủy.",
   cannot_cancel_after_checkin: "Không thể hủy sau ngày nhận phòng.",
   not_cancellable: "Trạng thái đặt phòng này không thể hủy.",
@@ -74,7 +75,6 @@ export function CancelBookingButton({
     if (!preview) return;
     setPending(true);
     setError("");
-    const everything = selected.size === preview.items.length;
     try {
       const response = await fetch(`/api/bookings/${bookingId}/cancel`, {
         method: "POST",
@@ -82,7 +82,7 @@ export function CancelBookingButton({
         credentials: "same-origin",
         body: JSON.stringify({
           reason: "Khách hủy từ trang tài khoản",
-          itemIds: everything ? undefined : [...selected],
+          itemIds: [...selected],
         }),
       });
       const data = (await response.json().catch(() => ({}))) as { error?: string };
@@ -129,11 +129,11 @@ export function CancelBookingButton({
 
   const chosen = preview.items.filter((item) => selected.has(item.id));
   const refund = chosen.reduce((sum, item) => sum + item.refund, 0);
-  const many = preview.items.length > 1;
+  const many = !preview.pendingPayment && preview.items.length > 1;
 
   return (
     <div className="rounded-xl border border-coral/20 bg-coral/5 p-3" data-testid="cancel-panel">
-      <p className="text-xs font-semibold text-ink">Hủy booking {code}?</p>
+      <p className="text-xs font-semibold text-ink">{preview.pendingPayment ? "Hủy toàn bộ đơn" : "Hủy các mục đã chọn trong đơn"} {code}?</p>
 
       <ul className="mt-2 space-y-1.5">
         {preview.items.map((item) => (
@@ -167,7 +167,7 @@ export function CancelBookingButton({
 
       <div className="mt-2 border-t border-coral/20 pt-2 text-xs" data-testid="cancel-refund">
         {preview.pendingPayment ? (
-          <p className="font-semibold text-ink">Chưa thanh toán nên hủy không mất phí và không có khoản hoàn.</p>
+          <p className="font-semibold text-ink">Đơn chưa thanh toán chỉ có thể hủy toàn bộ, không mất phí.</p>
         ) : refund > 0 ? (
           <p className="font-bold text-ink">
             Số tiền được hoàn lại: <span className="text-teal-dark">{vnd(refund)}</span>

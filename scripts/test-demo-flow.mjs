@@ -63,6 +63,7 @@ try {
   const holds = { ...holdTypes, getHoldStore: () => holdStore };
   const db = load("src/lib/db.ts", {
     "server-only": {},
+    "./room-selection": load("src/lib/room-selection.ts"),
     "./booking-sql": load("src/lib/booking-sql.ts"),
     "./holds": holds,
     pg: { Pool: class { query(sql, args) { return pg.query(sql, args); } } },

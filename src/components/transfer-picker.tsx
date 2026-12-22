@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { vnd } from "@/lib/format";
+import { vietnamLocalTime, vnd } from "@/lib/format";
 import { DateInput } from "./date-input";
 import { placeName } from "@/lib/ride-place";
 
@@ -80,12 +80,9 @@ function shortDate(iso: string) {
   return `${day}/${month}/${year}`;
 }
 
-/** Earliest allowed pickup as "YYYY-MM-DDTHH:MM" in local time (3 hours from now). */
+/** Earliest allowed pickup as "YYYY-MM-DDTHH:MM" in Vietnam (3 hours from now). */
 function minimumPickup() {
-  const soon = new Date(Date.now() + 3 * 3_600_000 + 60_000);
-  soon.setSeconds(0, 0);
-  const offset = soon.getTimezoneOffset() * 60_000;
-  return new Date(soon.getTime() - offset).toISOString().slice(0, 16);
+  return vietnamLocalTime(Math.ceil(Date.now() / 60_000) * 60_000 + 3 * 3_600_000);
 }
 
 export function TransferPicker({
@@ -225,14 +222,14 @@ export function TransferPicker({
   }
 
   useEffect(() => {
-    const time = pickup ? new Date(pickup) : null;
+    const time = pickup ? new Date(pickup + "+07:00") : null;
     if (
       !occupancyValid || !selected || !time || Number.isNaN(time.getTime()) || pickupError || addressError
     ) {
       onChange(null);
       return;
     }
-    const landingTime = airport && landing ? new Date(landing) : null;
+    const landingTime = airport && landing ? new Date(landing + "+07:00") : null;
     const property = hotelName || undefined;
     const fromHub = placeName(selected.origin, property ?? "");
     const toHub = placeName(selected.destination, property ?? "");
@@ -451,7 +448,7 @@ export function TransferPicker({
       ) : null}
       <p className="text-[11px] text-muted">
         {standalone ? "Giá cố định theo tuyến, thanh toán trực tuyến ở bước tiếp theo." : "Giá cố định theo tuyến, thanh toán cùng đặt phòng."}{" "}
-        Đặt xe trước giờ đón ít nhất 3 giờ. Giờ đón chia theo bước 30 phút để nhà xe sắp xếp xe và tài xế.
+        Giờ đón và giờ hạ cánh tính theo giờ Việt Nam. Đặt xe trước giờ đón ít nhất 3 giờ. Giờ đón chia theo bước 30 phút để nhà xe sắp xếp xe và tài xế.
       </p>
     </div>
   );

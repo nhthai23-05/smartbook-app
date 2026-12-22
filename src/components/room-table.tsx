@@ -9,7 +9,7 @@ import {
   MAX_ROOMS,
   type Selection,
   availableFor,
-  cheapestRoom,
+  roomOffer,
   roomIssue,
   selectedCount,
   selectionHref,
@@ -28,8 +28,7 @@ export function RoomTable({ hotel, query, availability = null }: Props) {
   // Start with the cheapest room that fits the search, as before. The guest can then
   // add other room types; every change is checked against the stock of each night.
   const [selection, setSelection] = useState<Selection>(() => {
-    const first = cheapestRoom(hotel.rooms, query, availability);
-    return first ? { [first.id]: query.rooms } : {};
+    return roomOffer(hotel.rooms, query.rooms, query.adults + query.children, availability)?.selection ?? {};
   });
   const guests = query.adults + query.children;
   const nights = nightsBetween(query.checkin, query.checkout);

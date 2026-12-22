@@ -41,6 +41,10 @@ async function api(pathname, init = {}) {
     headers: {
       "Content-Type": "application/json",
       Cookie: cookie,
+      // Local release runs share one server. Simulate a separate test client behind the local proxy.
+      ...(["localhost", "127.0.0.1"].includes(new URL(BASE).hostname)
+        ? { "X-Forwarded-For": "192.0.2.42" }
+        : {}),
       ...(init.headers ?? {}),
     },
     signal: AbortSignal.timeout(30_000),

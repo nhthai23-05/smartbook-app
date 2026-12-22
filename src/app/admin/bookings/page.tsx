@@ -76,7 +76,7 @@ export default async function AdminBookingsPage({ searchParams }: { searchParams
             </tr>
           </thead>
           <tbody>
-            {filtered.slice(0, 150).map((booking) => {
+            {filtered.map((booking) => {
               const canCancel =
                 booking.checkIn > today &&
                 (booking.status === "confirmed" ||

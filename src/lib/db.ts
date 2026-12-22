@@ -1,5 +1,6 @@
 import "server-only";
 import { Pool, type PoolClient, type QueryResultRow } from "pg";
+import { roomOffer, type RoomOffer } from "./room-selection";
 import { ROOM_SUMMARY_JOIN } from "./booking-sql";
 import { getHoldStore } from "./holds";
 import type { Booking, Hotel, HotelImage, HotelPolicies, RatePlan, Review, RoomType } from "./types";
@@ -377,56 +378,29 @@ export async function getAvailableHotelPrices(
   rooms: number,
   guests: number,
 ) {
-  const rows = await dbQuery<{ hotel_id: string; price: number }>(
-    `select rt.hotel_id, min(rt.price)::int as price
-     from room_types rt
-     join hotels h on h.id = rt.hotel_id and h.status = 'live'
-     where $2::date > $1::date
-       and rt.max_guests * $3::int >= $4::int
-       and not exists (
-       select 1
-       from generate_series($1::date, ($2::date - interval '1 day')::date, interval '1 day') d
-       where (
-         coalesce(
-           (
-             select case when cd.available is false then 0
-                         else coalesce(cd.inventory, rt.rooms_left) end
-             from calendar_days cd
-             where cd.room_type_id = rt.id and cd.date = d::date
-             limit 1
-           ),
-           rt.rooms_left
-         )
-         - coalesce(
-           (
-             select sum(i.quantity)::int
-             from booking_items i
-             where i.room_type_id = rt.id
-               and i.item_type = 'ROOM' and i.status = 'CONFIRMED'
-               and i.check_in <= d::date and i.check_out > d::date
-           ),
-           0
-         )
-         - coalesce(
-           (
-             select sum((e->>'q')::int)::int
-             from jsonb_array_elements($5::jsonb) e
-             where e->>'r' = rt.id::text and e->>'d' = d::date::text
-           ),
-           0
-         )
-       ) < $3
-     )
-     group by rt.hotel_id`,
-    [checkIn, checkOut, rooms, guests, await heldRoomsJson(checkIn, checkOut)],
-  );
-
-  return new Map(rows.map((row) => [row.hotel_id, row.price]));
+  const hotels = new Map<string, RoomOffer[]>();
+  for (const room of await availableRooms(null, checkIn, checkOut)) {
+    const options = hotels.get(room.hotel_id) ?? [];
+    options.push(room);
+    hotels.set(room.hotel_id, options);
+  }
+  const prices = new Map<string, number>();
+  for (const [id, options] of hotels) {
+    const offer = roomOffer(options, rooms, guests);
+    if (offer) prices.set(id, offer.price);
+  }
+  return prices;
 }
 
 export async function getRoomAvailability(hotelId: string, checkIn: string, checkOut: string) {
-  const rows = await dbQuery<{ room_type_id: string; remaining: number }>(
-    `select rt.id as room_type_id,
+  const rows = await availableRooms(hotelId, checkIn, checkOut);
+  return Object.fromEntries(rows.map((room) => [room.id, room.roomsLeft]));
+}
+
+// Use the same minimum over all nights for search and for the room picker.
+async function availableRooms(hotelId: string | null, checkIn: string, checkOut: string) {
+  return dbQuery<RoomOffer & { hotel_id: string }>(
+    `select rt.hotel_id, rt.id, rt.price, rt.max_guests as "maxGuests",
             greatest(
               0,
               min(
@@ -434,8 +408,9 @@ export async function getRoomAvailability(hotelId: string, checkIn: string, chec
                      else coalesce(cd.inventory, rt.rooms_left) end
                 - coalesce(bk.booked, 0)
               )
-            )::int as remaining
+            )::int as "roomsLeft"
      from room_types rt
+     join hotels h on h.id = rt.hotel_id
      cross join generate_series($2::date, ($3::date - interval '1 day')::date, interval '1 day') d
      left join lateral (
        select cd.available, cd.inventory
@@ -455,12 +430,10 @@ export async function getRoomAvailability(hotelId: string, checkIn: string, chec
          and i.item_type = 'ROOM' and i.status = 'CONFIRMED'
          and i.check_in <= d::date and i.check_out > d::date
      ) bk on true
-     where rt.hotel_id = $1
+     where rt.hotel_id = $1 or ($1 is null and h.status = 'live')
      group by rt.id`,
     [hotelId, checkIn, checkOut, await heldRoomsJson(checkIn, checkOut)],
   );
-
-  return Object.fromEntries(rows.map((row) => [row.room_type_id, row.remaining]));
 }
 
 export async function getRoomRate(hotelId: string, roomTypeId: string) {
@@ -505,16 +478,33 @@ type BookingRow = {
   cancelled_at: string | Date | null;
   refundable: boolean;
   expires_at: string | Date | null;
+  net_paid: number;
+  has_stay: boolean;
+  can_cancel: boolean;
   review_id: string | null;
   review_score: string | null;
 };
 
-export async function getBookingsForUser(userId: string): Promise<Booking[]> {
+type AccountBooking = Booking & { netPaid: number; hasStay: boolean; canCancel: boolean };
+
+export async function getBookingsForUser(userId: string): Promise<AccountBooking[]> {
   const rows = await dbQuery<BookingRow>(
     `select b.id, b.code, h.name as hotel_name, h.slug as hotel_slug, coalesce(items.room_name, '') as room_name,
             b.check_in, b.check_out, b.nights, b.guests, b.rooms, b.total, b.status,
             b.guest_name, coalesce(b.guest_email, '') as guest_email, b.guest_phone, b.source, b.created_at,
             b.refund_total, b.cancelled_at, b.refundable, b.expires_at,
+            coalesce((
+              select sum(p.amount - coalesce((select sum(r.amount) from refunds r
+                                               where r.payment_id = p.id and r.status = 'SUCCESS'), 0))
+              from payments p where p.booking_id = b.id and p.status = 'SUCCESS' and p.settlement = 'applied'
+            ), case when b.status in ('confirmed', 'completed', 'partially_cancelled')
+                    then greatest(0, b.total - b.refund_total) else 0 end)::float8 as net_paid,
+            exists (select 1 from booking_items i where i.booking_id = b.id
+                    and i.item_type = 'ROOM' and i.status in ('CONFIRMED', 'COMPLETED')) as has_stay,
+            exists (select 1 from booking_items i where i.booking_id = b.id
+                    and i.status = 'CONFIRMED' and
+                    ((i.item_type = 'ROOM' and i.check_in > (now() at time zone 'Asia/Ho_Chi_Minh')::date)
+                     or (i.item_type = 'RIDE' and i.pickup_time > now()))) as can_cancel,
             rv.id as review_id, rv.score as review_score
      from bookings b
      join hotels h on h.id = b.hotel_id
@@ -545,6 +535,9 @@ export async function getBookingsForUser(userId: string): Promise<Booking[]> {
     source: row.source,
     createdAt:
       row.created_at instanceof Date ? row.created_at.toISOString() : String(row.created_at),
+    netPaid: row.net_paid,
+    hasStay: row.has_stay,
+    canCancel: row.can_cancel,
     refundTotal: row.refund_total,
     refundable: row.refundable,
     expiresAt: row.expires_at

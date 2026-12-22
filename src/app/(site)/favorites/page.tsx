@@ -22,21 +22,27 @@ function parseIds(raw: string | null) {
 export default function FavoritesPage() {
   const raw = useStorageValue(KEY);
   const ids = parseIds(raw);
-  const [result, setResult] = useState<{ key: string; hotels: Hotel[] } | null>(null);
+  const [result, setResult] = useState<{ key: string; hotels: Hotel[]; failed?: boolean } | null>(null);
   const loading = ids.length > 0 && result?.key !== raw;
   const query = defaultSearchQuery();
 
   useEffect(() => {
     if (ids.length === 0) return;
     let active = true;
-    fetch(`/api/hotels?ids=${encodeURIComponent(ids.join(","))}`, { cache: "no-store" })
-      .then((response) => response.json())
-      .then((data: { hotels?: Hotel[] }) => {
-        if (active) setResult({ key: raw ?? "", hotels: data.hotels ?? [] });
-      })
-      .catch(() => {
-        if (active) setResult({ key: raw ?? "", hotels: [] });
-      });
+    async function loadSaved() {
+      const hotels: Hotel[] = [];
+      for (let i = 0; active && i < ids.length; i += 50) {
+        const batch = encodeURIComponent(ids.slice(i, i + 50).join(","));
+        const response = await fetch(`/api/hotels?ids=${batch}`, { cache: "no-store" });
+        if (!response.ok) throw new Error("hotels_unavailable");
+        const data: { hotels: Hotel[] } = await response.json();
+        hotels.push(...data.hotels);
+      }
+      if (active) setResult({ key: raw ?? "", hotels });
+    }
+    loadSaved().catch(() => {
+      if (active) setResult({ key: raw ?? "", hotels: [], failed: true });
+    });
     return () => {
       active = false;
     };
@@ -44,6 +50,7 @@ export default function FavoritesPage() {
   }, [raw]);
 
   const hotels = result?.key === raw ? result.hotels : [];
+  const failed = result?.key === raw && result.failed;
 
   return (
     <div className="container-page py-8">
@@ -52,7 +59,8 @@ export default function FavoritesPage() {
           <p className="text-xs font-bold uppercase tracking-[0.16em] text-teal-dark">Bộ sưu tập</p>
           <h1 className="mt-1 font-display text-3xl font-extrabold">Chỗ nghỉ đã lưu</h1>
           <p className="mt-1 text-sm text-muted">
-            {ids.length > 0 ? `${ids.length} chỗ nghỉ trong danh sách của bạn.` : "Bạn chưa lưu chỗ nghỉ nào."}
+            {loading ? "Đang tải danh sách…" : failed ? "Không tải được danh sách."
+              : ids.length > 0 ? `${hotels.length} chỗ nghỉ trong danh sách của bạn.` : "Bạn chưa lưu chỗ nghỉ nào."}
           </p>
         </div>
         <Link href="/search" className="btn btn-primary btn-sm">Tìm chỗ nghỉ</Link>
@@ -85,7 +93,7 @@ export default function FavoritesPage() {
         </div>
       ) : hotels.length === 0 ? (
         <div className="card mt-6 p-10 text-center">
-          <p className="text-sm text-muted">Các chỗ nghỉ đã lưu không còn hiển thị.</p>
+          <p className="text-sm text-muted">{failed ? "Vui lòng tải lại trang để thử lại." : "Các chỗ nghỉ đã lưu không còn hiển thị."}</p>
         </div>
       ) : (
         <div className="mt-6 grid gap-4 md:grid-cols-2 xl:grid-cols-3">

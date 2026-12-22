@@ -59,7 +59,7 @@ export default async function AdminReviewsPage({ searchParams }: { searchParams:
             </tr>
           </thead>
           <tbody>
-            {filtered.slice(0, 150).map((review) => (
+            {filtered.map((review) => (
               <tr key={review.id} className="border-t border-line align-top">
                 <td className="px-4 py-3">
                   <Link href={`/hotel/${review.hotelSlug}`} className="font-semibold hover:text-teal-dark">

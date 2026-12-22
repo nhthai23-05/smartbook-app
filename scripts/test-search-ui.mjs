@@ -124,7 +124,8 @@ try {
   await send("Page.enable");
   await send("Page.navigate", { url: `${BASE}/` });
   await sleep(500);
-  await waitFor(`${q("search-checkin-day")} && document.readyState === "complete"`, "search bar");
+  // The check-in minimum only appears after hydration. Don't type into the static HTML.
+  await waitFor(`${q("search-checkin-day")}?.closest('form')?.querySelector('input[type="date"]')?.min && document.readyState === "complete"`, "interactive search bar");
   // 1. Dates: three separate boxes with the slashes always showing; each can be emptied alone.
   const arrive = dmy(20);
   const leave = dmy(22);

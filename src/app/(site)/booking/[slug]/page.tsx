@@ -1,3 +1,4 @@
+import { stayLimitError } from "@/lib/format";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { BookingForm } from "@/components/booking-form";
@@ -45,6 +46,15 @@ export default async function BookingPage({
     if (legacyRoom && Number.isInteger(legacyQty) && legacyQty > 0) selection = { [legacyRoom]: legacyQty };
   }
   const query = parseSearchQuery({ ...sp, rooms: String(Math.max(1, selectedCount(selection))) });
+  const limit = stayLimitError(query.checkin, query.checkout);
+  if (limit) {
+    return (
+      <div className="container-page py-8">
+        <p role="alert" className="mb-4 font-semibold text-coral-dark">{limit.message}</p>
+        <Link href="/search" className="btn btn-outline btn-sm">Chọn lại ngày</Link>
+      </div>
+    );
+  }
   const hotelHref = `/hotel/${hotel.slug}?${stayParams(query)}#rooms`;
   if (!Object.keys(selection).length) redirect(hotelHref);
   const items = hotel.rooms
