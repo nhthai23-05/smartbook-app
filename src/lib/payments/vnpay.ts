@@ -55,7 +55,8 @@ export function createVnpayGateway(config: VnpayConfig): PaymentGateway {
         vnp_Amount: String(amount * 100),
         vnp_CreateDate: vnpayDate(now),
         vnp_CurrCode: "VND",
-        vnp_IpAddr: ip,
+        // VNPay rejects a value that is not an IP address (for example "unknown" behind no proxy).
+        vnp_IpAddr: /^[0-9a-fA-F:.]{3,45}$/.test(ip) ? ip : "127.0.0.1",
         vnp_Locale: "vn",
         vnp_OrderInfo: orderInfo,
         vnp_OrderType: "other",
@@ -104,7 +105,8 @@ export function createVnpayGateway(config: VnpayConfig): PaymentGateway {
         vnp_Amount: String(request.amount * 100),
         vnp_OrderInfo: request.reason.slice(0, 200),
         vnp_TransactionNo: request.providerTxnId,
-        vnp_TransactionDate: vnpayDate(request.paidAt),
+        // The date VNPay recorded when the payment was created, not when it was paid.
+        vnp_TransactionDate: vnpayDate(request.createdAt ?? request.paidAt),
         vnp_CreateBy: "SmartBook",
         vnp_CreateDate: vnpayDate(now),
         vnp_IpAddr: request.ip,
@@ -150,7 +152,7 @@ export function createVnpayGateway(config: VnpayConfig): PaymentGateway {
           vnp_TmnCode: config.tmnCode,
           vnp_TxnRef: payment.txnRef,
           vnp_OrderInfo: `Reconcile ${payment.txnRef}`.slice(0, 100),
-          vnp_TransactionDate: vnpayDate(payment.paidAt ?? now),
+          vnp_TransactionDate: vnpayDate(payment.createdAt ?? payment.paidAt ?? now),
           vnp_CreateDate: vnpayDate(now),
           vnp_IpAddr: "127.0.0.1",
         };

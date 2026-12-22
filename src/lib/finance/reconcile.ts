@@ -3,6 +3,7 @@ import type { PoolClient } from "pg";
 import { dbQuery, withTransaction } from "../db";
 import { getGateway } from "../payments";
 import type { GatewayTransaction } from "../payments";
+import { PAYMENT_SESSION_SECONDS } from "../payments/service";
 import { draftPayouts } from "./payouts";
 import { FinanceError, cycleRange } from "./policy";
 
@@ -85,8 +86,8 @@ export async function reconcileCycle(input: { cycle: string; adminId: string; no
   const end = range.endsAt;
 
   // What SmartBook has recorded and nobody has reconciled yet, as of the end of the cycle.
-  const payments = await dbQuery<{ id: string; booking_id: string; txn_ref: string; amount: number; paid_at: Date }>(
-    `select id, booking_id, txn_ref, amount, paid_at from payments
+  const payments = await dbQuery<{ id: string; booking_id: string; txn_ref: string; amount: number; paid_at: Date; session_expires_at: Date }>(
+    `select id, booking_id, txn_ref, amount, paid_at, session_expires_at from payments
      where status = 'SUCCESS' and not reconciled and paid_at < $1 order by paid_at`,
     [end],
   );
@@ -105,7 +106,12 @@ export async function reconcileCycle(input: { cycle: string; adminId: string; no
   const gateway = await getGateway().listTransactions({
     from: new Date(earliest - 86_400_000),
     to: end,
-    payments: payments.map((row) => ({ txnRef: row.txn_ref, paidAt: row.paid_at })),
+    payments: payments.map((row) => ({
+      txnRef: row.txn_ref,
+      paidAt: row.paid_at,
+      // The payment session lasts 15 minutes, so its start is the expiry minus that.
+      createdAt: new Date(new Date(row.session_expires_at).getTime() - PAYMENT_SESSION_SECONDS * 1000),
+    })),
   });
 
   return withTransaction(async (client) => {

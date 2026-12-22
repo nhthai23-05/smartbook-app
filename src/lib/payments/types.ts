@@ -19,6 +19,8 @@ export type RefundRequest = {
   amount: number;
   totalAmount: number;
   paidAt: Date;
+  /** When the payment was created (the gateway's vnp_CreateDate); VNPay matches a refund to it. */
+  createdAt?: Date;
   reason: string;
   ip: string;
 };
@@ -39,7 +41,7 @@ export type TransactionQuery = {
   from: Date;
   to: Date;
   /** The payments SmartBook expects, for gateways that can only be asked one by one. */
-  payments: { txnRef: string; paidAt: Date | null }[];
+  payments: { txnRef: string; paidAt: Date | null; createdAt?: Date | null }[];
 };
 
 export interface PaymentGateway {

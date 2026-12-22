@@ -108,6 +108,8 @@ export async function createPaymentSession(input: {
     ip: input.ip === "unknown" ? "127.0.0.1" : input.ip,
     expiresAt: sessionEnds,
     returnUrl: `${SITE_URL}/api/payments/return`,
+    // The creation time can be rebuilt from session_expires_at, which a later refund needs.
+    now: new Date(sessionEnds.getTime() - PAYMENT_SESSION_SECONDS * 1000),
   });
 
   return {
@@ -284,6 +286,7 @@ type RefundRow = {
   txn_ref: string;
   provider_txn_id: string | null;
   paid_at: Date | null;
+  session_expires_at: Date;
   payment_amount: number;
   provider: string;
 };
@@ -301,7 +304,7 @@ export async function executeRefund(refundId: string): Promise<"SUCCESS" | "FAIL
        and r.status in ('PENDING', 'FAILED')
        and (r.attempts = 0 or r.updated_at < now() - interval '20 seconds')
      returning r.id, r.booking_id, r.payment_id, r.amount, r.reason, r.attempts,
-               p.txn_ref, p.provider_txn_id, p.paid_at, p.amount as payment_amount, p.provider`,
+               p.txn_ref, p.provider_txn_id, p.paid_at, p.session_expires_at, p.amount as payment_amount, p.provider`,
     [refundId],
   );
   const refund = claimed[0];
@@ -320,6 +323,7 @@ export async function executeRefund(refundId: string): Promise<"SUCCESS" | "FAIL
             amount: refund.amount,
             totalAmount: refund.payment_amount,
             paidAt: refund.paid_at ?? new Date(),
+            createdAt: new Date(new Date(refund.session_expires_at).getTime() - PAYMENT_SESSION_SECONDS * 1000),
             reason: refund.reason,
             ip: "127.0.0.1",
           });
