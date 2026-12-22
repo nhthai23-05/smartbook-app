@@ -23,7 +23,7 @@ const COLUMNS = [
   {
     title: "Đối tác",
     links: [
-      ["Đăng chỗ nghỉ", "/host/onboarding"],
+      ["Đăng chỗ nghỉ", "/become-host"],
       ["Kênh chủ nghỉ", "/host"],
       ["Tài khoản", "/account"],
       ["Đăng nhập", "/login"],

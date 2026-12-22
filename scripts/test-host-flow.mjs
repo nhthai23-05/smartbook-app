@@ -67,11 +67,31 @@ let adminCookie;
 let property;
 let roomTypeId;
 let createdCalendarDay = false;
+let promotedUserId = "";
 
 try {
   await db.connect();
   hostCookie = await login(hostEmail, hostPassword);
   adminCookie = await login(adminEmail, adminPassword);
+
+  // Only an admin makes a host: a customer account asks for it and the admin approves.
+  const roleRow = await db.query("select id, role from users where email = $1", [hostEmail]);
+  if (roleRow.rows[0].role === "customer") {
+    promotedUserId = roleRow.rows[0].id;
+    const asked = await api(hostCookie, "/api/host-requests", {
+      method: "POST",
+      body: JSON.stringify({
+        contactName: "Host Flow", phone: "0912345678", businessName: "Host Flow Co", propertyName: "Host Flow Hotel",
+        propertyType: "Khách sạn", city: "Đà Nẵng", address: "88 Bạch Đằng, Hải Châu", roomCount: 5,
+      }),
+    });
+    assert.ok([201, 409].includes(asked.response.status), `host request failed (${asked.response.status})`);
+    const open = await db.query("select id from host_requests where user_id = $1 and status = 'PENDING'", [promotedUserId]);
+    const approval = await api(adminCookie, `/api/admin/host-requests/${open.rows[0].id}`, {
+      method: "POST", body: JSON.stringify({ decision: "approve" }),
+    });
+    assert.equal(approval.response.status, 200, "the admin approves the host request");
+  }
 
   const existing = await db.query(
     `select hp.id, hp.hotel_id, h.slug as hotel_slug
@@ -251,6 +271,11 @@ try {
       "delete from calendar_days where room_type_id = $1 and date = $2 and inventory is null",
       [roomTypeId, calendarDateISO],
     ).catch(() => {});
+  }
+  if (promotedUserId) {
+    // Put the account back as it was, so the other suites still see a plain customer.
+    await db.query("update users set role = 'customer' where id = $1 and role = 'host'", [promotedUserId]).catch(() => {});
+    await db.query("delete from host_requests where user_id = $1", [promotedUserId]).catch(() => {});
   }
   await db.end().catch(() => {});
 }

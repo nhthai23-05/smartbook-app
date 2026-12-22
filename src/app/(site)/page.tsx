@@ -186,7 +186,7 @@ export default async function HomePage() {
                 Quy trình onboarding nhiều bước, lưu nháp tự động.
               </p>
               <div className="mt-6 flex flex-wrap gap-3">
-                <Link href="/host/onboarding" className="btn btn-primary">
+                <Link href="/become-host" className="btn btn-primary">
                   Bắt đầu đăng chỗ nghỉ
                 </Link>
                 <Link href="/host" className="btn btn-outline border-white/25! bg-white/10! text-white!">

@@ -56,6 +56,10 @@ export async function POST(request: Request) {
   if (!user) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
+  // Host accounts are granted by the admin (see host requests); a customer cannot list a property.
+  if (user.role !== "host") {
+    return NextResponse.json({ error: "host_required" }, { status: 403 });
+  }
 
   let body: Record<string, unknown>;
   try {
@@ -282,11 +286,6 @@ export async function POST(request: Request) {
           [hotelId, amenityId],
         );
       }
-
-      await client.query(
-        "update users set role = 'host' where id = $1 and role = 'customer'",
-        [user.id],
-      );
 
       return { id: propertyId, hotelSlug, status: "in_review" as const };
     });

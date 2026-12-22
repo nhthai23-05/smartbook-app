@@ -25,6 +25,9 @@ const suites = [
   "scripts/test-requirements-flow.mjs",
   "scripts/test-host-flow.mjs",
   "scripts/test-admin-flow.mjs",
+  "scripts/test-host-requests-flow.mjs",
+  "scripts/test-search-ui.mjs",
+  "scripts/test-transfer-ui.mjs",
 ];
 
 for (const suite of suites) {

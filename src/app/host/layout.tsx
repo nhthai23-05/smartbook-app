@@ -1,9 +1,9 @@
 import type { ReactNode } from "react";
 import { HostShell } from "@/components/host-shell";
-import { requireUser } from "@/lib/auth-server";
+import { requireHost } from "@/lib/auth-server";
 
 export default async function HostLayout({ children }: { children: ReactNode }) {
-  const user = await requireUser("/host");
+  const user = await requireHost("/host");
   return (
     <HostShell user={{ id: user.id, email: user.email, fullName: user.fullName, role: user.role }}>
       {children}

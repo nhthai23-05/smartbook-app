@@ -65,6 +65,18 @@ export async function requireUser(nextPath = "/account") {
   return user;
 }
 
+/**
+ * The host area is for host accounts, which only an admin grants. A customer is sent to the page
+ * where they can ask for one; an admin or partner is sent back to their own area.
+ */
+export async function requireHost(nextPath = "/host") {
+  const user = await requireUser(nextPath);
+  if (user.role === "host") return user;
+  if (user.role === "admin") redirect("/admin");
+  if (user.role === "partner") redirect("/partner");
+  redirect("/become-host");
+}
+
 export async function requireRole(role: AppRole, nextPath = "/account") {
   const user = await requireUser(nextPath);
   if (user.role !== role) redirect("/forbidden");

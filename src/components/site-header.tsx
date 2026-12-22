@@ -105,7 +105,7 @@ export function SiteHeader() {
             </Link>
           )}
 
-          <Link href="/host/onboarding" className="btn btn-primary btn-sm hidden items-center gap-1.5 sm:inline-flex">
+          <Link href="/become-host" className="btn btn-primary btn-sm hidden items-center gap-1.5 sm:inline-flex">
             <Icon name="home" size={15} />
             Đăng chỗ nghỉ
           </Link>
@@ -141,7 +141,7 @@ export function SiteHeader() {
               );
             })}
             <Link
-              href="/host/onboarding"
+              href="/become-host"
               onClick={() => setOpen(false)}
               className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-teal hover:bg-white/10"
             >
