@@ -1,5 +1,6 @@
 import { AdminFinanceActions } from "@/components/admin-finance-actions";
-import { endedCycles } from "@/lib/finance/policy";
+import { AdminCycleSelect } from "@/components/admin-cycle-select";
+import { cycleLabel, endedCycles } from "@/lib/finance/policy";
 import { loadFinance, recentBatches } from "@/lib/finance/queries";
 import { formatDateTime, vnd } from "@/lib/format";
 
@@ -36,40 +37,18 @@ export default async function AdminFinancePage({ searchParams }: { searchParams:
         </p>
       </div>
 
-      <details className="card p-5" open data-testid="finance-help">
-        <summary className="cursor-pointer font-display text-lg font-extrabold">Đối soát là gì và làm theo thứ tự nào?</summary>
-        <div className="mt-3 space-y-3 text-sm leading-6 text-muted">
-          <p>
-            Khách trả tiền cho <strong className="text-ink">SmartBook</strong> qua cổng thanh toán (VNPay). SmartBook giữ tiền đó rồi mỗi tuần
-            chi lại cho chỗ nghỉ và đối tác xe, sau khi trừ hoa hồng. Trước khi chi, ta phải chắc số liệu của mình trùng với sổ của cổng thanh
-            toán, nếu không có thể chi nhầm hoặc chi thiếu. Việc so hai bên đó gọi là <strong className="text-ink">đối soát</strong>.
-          </p>
-          <ol className="list-decimal space-y-1.5 pl-5">
-            <li><strong className="text-ink">Chọn chu kỳ</strong> (một tuần đã kết thúc) rồi bấm chạy đối soát. Hệ thống lấy mọi thanh toán và hoàn tiền SmartBook đã ghi trong tuần và so với danh sách giao dịch của cổng thanh toán.</li>
-            <li><strong className="text-ink">Xem từng dòng:</strong> “Khớp” là đúng; “Lệch số tiền”, “Lệch trạng thái”, “Cổng không có” hay “SmartBook không có” là dòng cần xử lý. Dòng lệch bị giữ lại, chưa được chi; bạn ghi chú rồi đánh dấu đã xử lý.</li>
-            <li><strong className="text-ink">Bản nháp chi trả:</strong> từ các dòng khớp, hệ thống tính mỗi chỗ nghỉ nhận giá trị phòng đã trả phòng trừ 10%, mỗi đối tác xe nhận giá trị chuyến hoàn thành trừ 15% và tiền phạt (nếu có).</li>
-            <li><strong className="text-ink">Duyệt đợt chi:</strong> hệ thống kiểm lại từng dòng, chuyển khoản mô phỏng kèm mã tham chiếu và gửi thông báo cho người nhận. Duyệt hai lần cũng chỉ chi một lần.</li>
-          </ol>
-          <p className="rounded-lg bg-sand px-3 py-2">
-            Lưu ý khi dùng VNPay sandbox: sandbox chưa trả lời yêu cầu truy vấn giao dịch (mã lỗi 99), nên giao dịch VNPay thật có thể hiện
-            “Cổng không có”. Với cổng thanh toán giả (môi trường phát triển) thì các dòng khớp bình thường.
-          </p>
-        </div>
-      </details>
+
 
       <form method="get" className="card flex flex-wrap items-center gap-3 p-4">
-        <label className="text-sm font-semibold" htmlFor="cycle">Chu kỳ</label>
-        <select id="cycle" name="cycle" defaultValue={cycle} className="input max-w-44" data-testid="cycle-select">
-          {cycles.map((item) => <option key={item} value={item}>{item}</option>)}
-        </select>
-        <button type="submit" className="btn btn-outline btn-sm">Xem</button>
-        <AdminFinanceActions kind="run" cycle={cycle} />
+        <label className="text-sm font-semibold" htmlFor="cycle">Chu kỳ (theo tuần)</label>
+        <AdminCycleSelect current={cycle} options={cycles.map((item) => ({ value: item, label: cycleLabel(item) }))} />
+        <AdminFinanceActions kind="run" cycle={cycle} label={cycleLabel(cycle)} />
       </form>
 
       {batch ? (
         <section className="space-y-3" aria-label="Đợt chi">
           <div className="flex flex-wrap items-center gap-3">
-            <h2 className="font-display text-lg font-extrabold">Đợt chi {batch.cycle}</h2>
+            <h2 className="font-display text-lg font-extrabold">Đợt chi · {cycleLabel(batch.cycle)}</h2>
             <span className={`chip ${BATCH_TONE[batch.status]}`} data-testid="batch-status">{batch.status}</span>
             <span className="text-xs text-muted">
               {batch.summary.matched ?? 0} khớp · {batch.summary.discrepancies ?? 0} lệch · tạo {formatDateTime(batch.createdAt)}
@@ -97,7 +76,7 @@ export default async function AdminFinancePage({ searchParams }: { searchParams:
                 ))}
               </tbody>
             </table>
-            {lines.length === 0 ? <p className="p-6 text-center text-sm text-muted" data-testid="no-lines">Không có khoản nào đủ điều kiện chi trả trong chu kỳ này.</p> : null}
+            {lines.length === 0 ? <p className="p-6 text-center text-sm text-muted" data-testid="no-lines">Không có khoản nào đủ điều kiện chi trả trong chu kỳ này. Chỉ tính phòng đã trả phòng và chuyến xe đã hoàn thành, đã thanh toán trước hết chu kỳ; đơn của các ngày sắp tới sẽ vào đợt sau.</p> : null}
           </div>
           {lines.length ? <AdminFinanceActions kind="batch" batchId={batch.id} batchStatus={batch.status} /> : null}
 
@@ -127,16 +106,17 @@ export default async function AdminFinancePage({ searchParams }: { searchParams:
                 ))}
               </tbody>
             </table>
+            {rows.length === 0 ? <p className="p-6 text-center text-sm text-muted" data-testid="no-rows">Chưa có thanh toán hay hoàn tiền nào được ghi trong chu kỳ này để đối soát.</p> : null}
           </div>
         </section>
-      ) : <p className="card p-6 text-center text-sm text-muted" data-testid="no-batch">Chu kỳ {cycle} chưa được đối soát.</p>}
+      ) : <p className="card p-6 text-center text-sm text-muted" data-testid="no-batch">{cycleLabel(cycle)} chưa được đối soát.</p>}
 
       <section className="space-y-2" aria-label="Lịch sử">
         <h2 className="font-display text-lg font-extrabold">Các đợt gần đây</h2>
         <ul className="space-y-1 text-sm" data-testid="batch-history">
           {batches.map((item) => (
             <li key={item.id} className="flex flex-wrap items-center gap-3">
-              <span className="font-mono text-xs">{item.cycle}</span>
+              <span className="text-xs font-semibold">{cycleLabel(item.cycle)}</span>
               <span className={`chip ${BATCH_TONE[item.status]}`}>{item.status}</span>
               <span className="text-xs text-muted">thực chi {vnd(item.summary.totalNet ?? 0)} · hoa hồng {vnd(item.summary.totalCommission ?? 0)}</span>
             </li>

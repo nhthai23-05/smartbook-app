@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { formatDate } from "@/lib/format";
+import { DateInput } from "./date-input";
 
 type RoomOption = { roomTypeId: string; label: string; base: number };
 type Allotment = { id: string; roomTypeId: string; roomName: string; startDate: string; endDate: string; rooms: number; note: string | null };
@@ -75,14 +76,8 @@ export function HostAllotments({ rooms, allotments, today }: { rooms: RoomOption
             {rooms.map((item) => <option key={item.roomTypeId} value={item.roomTypeId}>{item.label}</option>)}
           </select>
         </label>
-        <label>
-          <span className="label">Từ ngày</span>
-          <input type="date" className="input" min={today} value={startDate} onChange={(event) => setStartDate(event.target.value)} data-testid="allotment-start" />
-        </label>
-        <label>
-          <span className="label">Đến ngày</span>
-          <input type="date" className="input" min={startDate} value={endDate} onChange={(event) => setEndDate(event.target.value)} data-testid="allotment-end" />
-        </label>
+        <DateInput label="Từ ngày" min={today} value={startDate} onChange={setStartDate} testId="allotment-start" required icon="calendar" />
+        <DateInput label="Đến ngày" min={startDate || today} value={endDate} onChange={setEndDate} testId="allotment-end" required icon="calendarCheck" />
         <label>
           <span className="label">Số phòng{room ? ` (tối đa ${room.base})` : ""}</span>
           <input type="number" min={0} max={room?.base} className="input" value={count} onChange={(event) => setCount(event.target.value)} data-testid="allotment-rooms" />

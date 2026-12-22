@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { FrontDeskOverview } from "@/lib/frontdesk";
 import { formatDate, formatDateShort, formatDateTime } from "@/lib/format";
+import { DateInput } from "./date-input";
 
 type Blocker = { bookingId: string; code: string | null; guestName: string | null; expiresAt: string; releasable: boolean };
 type Block = { reason: "sold_out" | "releasable_holds" | "protected_holds"; blockers: Blocker[] };
@@ -122,8 +123,8 @@ export function FrontDesk({ overview }: { overview: FrontDeskOverview }) {
           <select className="input" value={form.roomTypeId} onChange={(e) => set("roomTypeId", e.target.value)} aria-label="Loại phòng" data-testid="walkin-room">
             {overview.rooms.map((room) => <option key={room.roomTypeId} value={room.roomTypeId}>{room.name}</option>)}
           </select>
-          <input className="input" type="date" value={form.checkIn} min={today()} onChange={(e) => set("checkIn", e.target.value)} aria-label="Nhận phòng" data-testid="walkin-checkin" required />
-          <input className="input" type="date" value={form.checkOut} min={form.checkIn} onChange={(e) => set("checkOut", e.target.value)} aria-label="Trả phòng" data-testid="walkin-checkout" required />
+          <DateInput label="Nhận phòng" value={form.checkIn} min={today()} onChange={(iso) => set("checkIn", iso)} testId="walkin-checkin" required icon="calendar" />
+          <DateInput label="Trả phòng" value={form.checkOut} min={form.checkIn || today()} onChange={(iso) => set("checkOut", iso)} testId="walkin-checkout" required icon="calendarCheck" />
           <input className="input" type="number" min={1} max={5} value={form.quantity} onChange={(e) => set("quantity", e.target.value)} aria-label="Số phòng" data-testid="walkin-quantity" />
           <input className="input" type="number" min={1} value={form.guests} onChange={(e) => set("guests", e.target.value)} aria-label="Số khách" data-testid="walkin-guests" />
           <select className="input" value={form.channel} onChange={(e) => set("channel", e.target.value)} aria-label="Kênh" data-testid="walkin-channel">

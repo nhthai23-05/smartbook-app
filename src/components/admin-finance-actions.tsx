@@ -22,8 +22,8 @@ async function post(url: string, body: Record<string, unknown>) {
 
 /** UC-14: run reconciliation for a cycle, approve or hold the draft, resolve flagged transactions. */
 export function AdminFinanceActions({
-  cycle, batchId, batchStatus, kind, itemId,
-}: { cycle?: string; batchId?: string; batchStatus?: string; kind: "run" | "batch" | "item"; itemId?: string }) {
+  cycle, label, batchId, batchStatus, kind, itemId,
+}: { cycle?: string; label?: string; batchId?: string; batchStatus?: string; kind: "run" | "batch" | "item"; itemId?: string }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -51,7 +51,7 @@ export function AdminFinanceActions({
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" disabled={busy || !cycle} className="btn btn-primary btn-sm" data-testid="run-reconciliation"
           onClick={() => act(() => post("/api/admin/finance/reconcile", { cycle }), "Đã đối soát và lập bản nháp chi trả.")}>
-          Đối soát chu kỳ {cycle}
+          Đối soát {label ?? cycle}
         </button>
         {message ? <span role="status" className="text-xs font-semibold text-teal-dark" data-testid="finance-message">{message}</span> : null}
       </div>

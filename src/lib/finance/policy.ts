@@ -43,6 +43,19 @@ export function cycleRange(cycle: string) {
   return { cycle, from, to, startsAt: new Date(startsAt), endsAt: new Date(endsAt) };
 }
 
+/** "Tuần 3 · 15/12 – 21/12/2026" for a cycle id such as 2026-12-W3. */
+export function cycleLabel(cycle: string) {
+  const match = CYCLE.exec(cycle);
+  if (!match) return cycle;
+  try {
+    const range = cycleRange(cycle);
+    const dayMonth = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+    return `Tuần ${match[3]} · ${dayMonth(range.from)} – ${dayMonth(range.to)}/${range.to.slice(0, 4)}`;
+  } catch {
+    return cycle;
+  }
+}
+
 /** The cycle that contains a moment, in Vietnam time. */
 export function cycleAt(moment: number) {
   return cycleOfDate(new Date(moment + VN_OFFSET_MS).toISOString().slice(0, 10));

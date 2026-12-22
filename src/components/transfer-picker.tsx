@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { vnd } from "@/lib/format";
+import { DateInput } from "./date-input";
 import { placeName } from "@/lib/ride-place";
 
 // UC-05: the guest enters route, pickup time, passengers and luggage, sees the vehicle
@@ -129,7 +130,9 @@ export function TransferPicker({
   const [pickupDate, setPickupDate] = useState(suggestedArrival ?? "");
   const [pickupClock, setPickupClock] = useState(hasStay ? arrivalClock : "");
   const pickup = pickupDate && pickupClock ? `${pickupDate}T${pickupClock}` : "";
-  const [landing, setLanding] = useState("");
+  const [landingDate, setLandingDate] = useState("");
+  const [landingClock, setLandingClock] = useState("");
+  const landing = landingDate && landingClock ? `${landingDate}T${landingClock}` : "";
   const [fareId, setFareId] = useState("");
   const [useOtherPlace, setUseOtherPlace] = useState(false);
   const [address, setAddress] = useState("");
@@ -366,17 +369,10 @@ export function TransferPicker({
             </span>
           ) : null}
         </label>
-        <label>
-          <span className="label">Ngày đón *</span>
-          <input
-            type="date" className="input" data-testid="ride-pickup-date"
-            min={dateMin} max={dateMax} value={pickupDate}
-            onChange={(event) => setPickupDate(event.target.value)}
-            onClick={(event) => {
-              try { event.currentTarget.showPicker?.(); } catch { /* the calendar icon still works */ }
-            }}
-          />
-        </label>
+        <DateInput
+          label="Ngày đón *" value={pickupDate} onChange={setPickupDate}
+          min={dateMin} max={dateMax} hideRangeError testId="ride-pickup-date"
+        />
         <label>
           <span className="label">Giờ đón *</span>
           <select
@@ -436,16 +432,22 @@ export function TransferPicker({
       )}
 
       {airport ? (
-        <label className="block">
-          <span className="label">Giờ máy bay hạ cánh (nếu có)</span>
-          <input
-            type="datetime-local" className="input max-w-xs" value={landing}
-            onChange={(event) => setLanding(event.target.value)}
-          />
+        <div>
+          <p className="label">Giờ máy bay hạ cánh (nếu có)</p>
+          <div className="flex flex-wrap items-start gap-3">
+            <DateInput label="Ngày hạ cánh" value={landingDate} onChange={setLandingDate} testId="ride-landing-date" className="w-56" />
+            <label className="w-32">
+              <span className="label">Giờ</span>
+              <input
+                type="time" className="input" value={landingClock} data-testid="ride-landing-time"
+                onChange={(event) => setLandingClock(event.target.value)}
+              />
+            </label>
+          </div>
           <span className="mt-1 block text-[11px] text-muted">
             Với đón sân bay, thời gian chờ miễn phí tính từ giờ hạ cánh.
           </span>
-        </label>
+        </div>
       ) : null}
       <p className="text-[11px] text-muted">
         {standalone ? "Giá cố định theo tuyến, thanh toán trực tuyến ở bước tiếp theo." : "Giá cố định theo tuyến, thanh toán cùng đặt phòng."}{" "}

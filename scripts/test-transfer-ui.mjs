@@ -115,6 +115,14 @@ const setValue = (testId, value) => evaluate(`(() => {
   return el.value;
 })()`);
 
+/** Sets an ISO date (YYYY-MM-DD) by typing it into the three boxes of a date field. */
+const setIsoDate = async (testId, iso) => {
+  const [year, month, day] = iso.split("-");
+  await setValue(`${testId}-day`, day);
+  await setValue(`${testId}-month`, month);
+  await setValue(`${testId}-year`, year);
+};
+
 const text = (testId) => evaluate(`${q(testId)}?.textContent ?? null`);
 
 try {
@@ -187,11 +195,11 @@ try {
   const slots = await evaluate(`[...${q("ride-pickup-time")}.options].map((o) => o.value).filter(Boolean)`);
   assert.equal(slots.length, 48);
   assert.ok(slots.every((slot) => /^\d\d:(00|30)$/.test(slot)), "every slot is on the hour or the half hour");
-  await setValue("ride-pickup-date", "2028-03-20");
+  await setIsoDate("ride-pickup-date", "2028-03-20");
   await waitFor(q("ride-pickup-error"), "date outside the stay");
   assert.match(await text("ride-pickup-error"), /thời gian lưu trú/);
   assert.equal(await evaluate(`Boolean(${q("ride-summary")})`), false, "a date outside the stay is not added to the booking");
-  await setValue("ride-pickup-date", checkIn);
+  await setIsoDate("ride-pickup-date", checkIn);
   await waitFor(`!${q("ride-pickup-error")} && ${q("ride-summary")}`, "date back inside the stay");
   console.log("PASS  pickup is limited to the stay and uses 30-minute slots");
 

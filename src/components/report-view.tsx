@@ -1,22 +1,20 @@
 import type { ReactNode } from "react";
 import type { Period } from "@/lib/reports";
+import { DateInput } from "./date-input";
+
+/** "2027-01-16" -> "16/01/2027". */
+const dmy = (iso: string) => iso.split("-").reverse().join("/");
 
 export type Stat = { label: string; value: string | number; sub?: string; testId?: string };
 
 /** The period selector shared by the three reports (UC-13 step 2). */
 export function PeriodForm({ period }: { period: Period }) {
   return (
-    <form method="get" className="card flex flex-wrap items-end gap-3 p-4" data-testid="period-form">
-      <label className="text-sm font-semibold">
-        Từ ngày
-        <input type="date" name="from" defaultValue={period.from} className="input mt-1 block" />
-      </label>
-      <label className="text-sm font-semibold">
-        Đến ngày
-        <input type="date" name="to" defaultValue={period.to} className="input mt-1 block" />
-      </label>
-      <button type="submit" className="btn btn-primary btn-sm">Xem báo cáo</button>
-      <p className="text-xs text-muted">{period.days} ngày, tối đa 366 ngày.</p>
+    <form method="get" className="card flex flex-wrap items-start gap-3 p-4" data-testid="period-form">
+      <DateInput label="Từ ngày" name="from" defaultValue={period.from} testId="report-from" className="w-56" icon="calendar" />
+      <DateInput label="Đến ngày" name="to" defaultValue={period.to} testId="report-to" className="w-56" icon="calendarCheck" />
+      <button type="submit" className="btn btn-primary btn-sm mt-3">Xem báo cáo</button>
+      <p className="mt-4 text-xs text-muted">{period.days} ngày, tối đa 366 ngày.</p>
     </form>
   );
 }
@@ -33,7 +31,7 @@ export function ReportView({
       <PeriodForm period={period} />
       {empty ? (
         <p className="card p-8 text-center text-sm text-muted" data-testid="report-empty">
-          Chưa có dữ liệu trong khoảng {period.from} đến {period.to}.
+          Chưa có dữ liệu trong khoảng {dmy(period.from)} đến {dmy(period.to)}.
         </p>
       ) : null}
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" data-testid="report-stats">
