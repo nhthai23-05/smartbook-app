@@ -17,6 +17,10 @@ function subscribeNothing() {
   return () => {};
 }
 
+function range(from: number, to: number) {
+  return Array.from({ length: to - from + 1 }, (_, index) => from + index);
+}
+
 function pad(value: number) {
   return String(value).padStart(2, "0");
 }
@@ -248,9 +252,9 @@ export function SearchBar({ destinations, initial, variant = "hero" }: Props) {
           >
             <div className="space-y-3">
               {[
-                ["Người lớn", adults, setAdults, [1, 2, 3, 4, 5, 6]],
-                ["Trẻ em", children, setChildren, [0, 1, 2, 3, 4]],
-                ["Phòng", rooms, setRooms, [1, 2, 3, 4, 5]],
+                ["Người lớn", adults, setAdults, range(1, 50)],
+                ["Trẻ em", children, setChildren, range(0, 20)],
+                ["Phòng", rooms, setRooms, range(1, 50)],
               ].map(([label, value, setter, options]) => (
                 <label key={label as string} className="flex items-center justify-between gap-3">
                   <span className="text-sm font-semibold">{label as string}</span>

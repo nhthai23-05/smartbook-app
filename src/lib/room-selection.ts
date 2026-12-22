@@ -1,8 +1,8 @@
 import type { RoomType, SearchQuery } from "./types";
 
 export type Availability = Record<string, number> | null;
-export const MAX_ROOMS = 5;
-export const MAX_GUESTS = 8;
+export const MAX_ROOMS = 500;
+export const MAX_GUESTS = 2000;
 
 // A per-night inventory override can be higher OR lower than the default.
 export function availableFor(room: RoomType, availability: Availability) {

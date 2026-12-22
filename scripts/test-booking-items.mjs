@@ -152,7 +152,7 @@ async function scenarios(label, store) {
     // Validation.
     await assert.rejects(booking.createHeldBooking(request(one, [{ roomTypeId: roomC, quantity: 1 }])), { code: "room_not_found", status: 404 });
     await assert.rejects(booking.createHeldBooking(request(one, [{ roomTypeId: roomA, quantity: 1 }], { guests: 5 })), { code: "guest_capacity_exceeded" });
-    await assert.rejects(booking.createHeldBooking(request(one, [{ roomTypeId: roomA, quantity: 6 }])), { code: "invalid_occupancy" });
+    await assert.rejects(booking.createHeldBooking(request(one, [{ roomTypeId: roomA, quantity: 501 }])), { code: "invalid_occupancy" });
 
     // Idempotency: a retry returns the same booking and holds nothing more.
     const key = `key-${randomUUID()}`;

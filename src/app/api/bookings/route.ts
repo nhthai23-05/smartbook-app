@@ -45,6 +45,7 @@ function requestedRides(body: Record<string, unknown>): RequestedRide[] | null {
       passengers: integer(entry.passengers, 0),
       luggage: integer(entry.luggage, 0),
       landingTime: text(entry.landingTime) || null,
+      pickupAddress: text(entry.pickupAddress).slice(0, 300) || null,
     };
   });
 }

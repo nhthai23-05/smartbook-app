@@ -21,8 +21,8 @@ import {
 
 /** A room is held for at most 10 minutes before a payment session opens (NFR-03). */
 export const HOLD_TTL_SECONDS = 600;
-export const MAX_ROOMS_PER_BOOKING = 5;
-export const MAX_GUESTS_PER_BOOKING = 8;
+export const MAX_ROOMS_PER_BOOKING = 500;
+export const MAX_GUESTS_PER_BOOKING = 2000;
 
 export class BookingError extends Error {
   constructor(
@@ -363,8 +363,8 @@ export async function createHeldBooking(input: CreateHeldBooking) {
         await client.query(
           `insert into booking_items
             (booking_id, item_type, route_fare_id, pickup_time, landing_time, passengers, luggage,
-             quantity, unit_price, line_total, tax_total, refundable, status)
-           values ($1, 'RIDE', $2, $3, $4, $5, $6, 1, $7, $7, 0, true, 'PENDING')`,
+             quantity, unit_price, line_total, tax_total, refundable, status, pickup_address)
+           values ($1, 'RIDE', $2, $3, $4, $5, $6, 1, $7, $7, 0, true, 'PENDING', $8)`,
           [
             bookingId,
             ride.routeFareId,
@@ -373,6 +373,7 @@ export async function createHeldBooking(input: CreateHeldBooking) {
             ride.passengers,
             ride.luggage,
             ride.price,
+            ride.pickupAddress ?? null,
           ],
         );
       }

@@ -32,6 +32,8 @@ export type RequestedRide = {
   luggage: number;
   /** Flight landing time for airport pickups, when the guest knows it. */
   landingTime: string | null;
+  /** Address typed by the guest when the pickup (or drop-off) is not the airport/station of the fare. */
+  pickupAddress?: string | null;
 };
 
 export type PricedRide = RequestedRide & {
@@ -56,6 +58,8 @@ export type TransferOption = {
 
 export type TransferOptions = {
   options: TransferOption[];
+  /** Name of the property, shown instead of the generic "Khu vực …" end of a route. */
+  hotelName: string;
   /** True when the area has fares but none of them fits the passengers and luggage (UC-05 2a). */
   noVehicleFits: boolean;
   /** True when the area has no transfer service at all. */
@@ -84,9 +88,9 @@ type FareRow = {
  * cheapest fare is offered.
  */
 export async function transferOptions(hotelId: string, passengers: number, luggage: number): Promise<TransferOptions> {
-  const rows = await dbQuery<FareRow>(
+  const rows = await dbQuery<FareRow & { hotel_name: string }>(
     `select rf.id, rf.direction, rf.origin, rf.destination, rf.vehicle_type,
-            rf.capacity, rf.luggage_limit, rf.fixed_price
+            rf.capacity, rf.luggage_limit, rf.fixed_price, h.name as hotel_name
      from route_fares rf
      join partners p on p.id = rf.partner_id and p.status = 'ACTIVE'
      join hotels h on h.destination_id = rf.destination_id
@@ -100,7 +104,12 @@ export async function transferOptions(hotelId: string, passengers: number, lugga
     const key = `${row.direction}|${row.origin}|${row.destination}|${row.vehicle_type}`;
     if (!cheapest.has(key)) cheapest.set(key, row);
   }
+  let hotelName = rows[0]?.hotel_name ?? "";
+  if (!hotelName) {
+    hotelName = (await dbQuery<{ name: string }>("select name from hotels where id = $1", [hotelId]))[0]?.name ?? "";
+  }
   return {
+    hotelName,
     options: [...cheapest.values()].map((row) => ({
       routeFareId: row.id,
       direction: row.direction,
@@ -149,6 +158,10 @@ export async function priceRides(
     }
     const landingMs = instant(ride.landingTime);
     if (ride.landingTime && landingMs === null) throw new TransportError("invalid_pickup_time", 400);
+    const pickupAddress = (ride.pickupAddress ?? "").replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim();
+    if (pickupAddress && (pickupAddress.length < 3 || pickupAddress.length > 200)) {
+      throw new TransportError("invalid_pickup_address", 400);
+    }
 
     const fare = await client.query<FareRow & { destination_id: string | null; active: boolean; status: string }>(
       `select rf.id, rf.direction, rf.origin, rf.destination, rf.vehicle_type, rf.capacity,
@@ -166,6 +179,7 @@ export async function priceRides(
     }
     priced.push({
       ...ride,
+      pickupAddress: pickupAddress || null,
       pickupMs,
       landingMs,
       price: row.fixed_price,

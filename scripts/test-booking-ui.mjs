@@ -176,7 +176,7 @@ try {
   // A car transfer joins the same booking (UC-05); its price is added to the total.
   await evaluate(`document.querySelector('[data-testid="add-transfer"]').click()`);
   await waitFor('document.querySelector(\'[data-testid="ride-vehicle"]\')', "vehicle types");
-  assert.match(await evaluate(`document.querySelector('[data-testid="ride-pickup"]').value`), /^2028-03-10T13:00$/, "pickup suggested at check-in");
+  assert.equal(await evaluate(`document.querySelector('[data-testid="ride-pickup-date"]').value + 'T' + document.querySelector('[data-testid="ride-pickup-time"]').value`), "2028-03-10T14:00", "pickup suggested at check-in time");
   await evaluate(`document.querySelector('[data-testid="ride-vehicle"]').click()`);
   await waitFor('document.querySelector(\'[data-testid="ride-summary"]\')', "ride summary");
   const withRide = await evaluate(`document.querySelector('aside').textContent`);

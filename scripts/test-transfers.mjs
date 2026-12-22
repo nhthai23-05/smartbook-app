@@ -124,6 +124,8 @@ try {
   // ---------------------------------------------------------------- validation of rides
   await assert.rejects(book([ride(sedanA.id, { pickupTime: inHours(1) })]), { code: "pickup_too_soon" });
   await assert.rejects(book([ride(sedanA.id, { pickupTime: "soon" })]), { code: "invalid_pickup_time" });
+  await assert.rejects(book([ride(sedanA.id, { pickupAddress: "ab" })]), { code: "invalid_pickup_address" });
+  await assert.rejects(book([ride(sedanA.id, { pickupAddress: "x".repeat(201) })]), { code: "invalid_pickup_address" });
   await assert.rejects(book([ride(sedanA.id, { passengers: 4 })]), { code: "no_vehicle_fits" });
   await assert.rejects(book([ride(sedanA.id, { luggage: 4 })]), { code: "no_vehicle_fits" });
   await assert.rejects(book([ride(randomUUID())]), { code: "route_not_found" });
@@ -140,14 +142,15 @@ try {
   console.log("PASS  ride requests are validated before anything is saved");
 
   // ---------------------------------------------------------------- transfer only
-  const solo = (await book([ride(sedanA.id, { passengers: 3, luggage: 3, landingTime: inHours(71) })])).row;
+  const solo = (await book([ride(sedanA.id, { passengers: 3, luggage: 3, landingTime: inHours(71), pickupAddress: "  12 Nguyễn Huệ,   Phan Thiết " })])).row;
   assert.equal(solo.total, 200000, "price locked from the fare");
   const soloDb = await one("select nights, rooms, ride_total, room_total, status, locked_price from bookings where id = $1", [solo.id]);
   assert.deepEqual({ ...soloDb }, { nights: 0, rooms: 0, ride_total: 200000, room_total: 0, status: "pending_payment", locked_price: 200000 });
   assert.equal((await store.checkActive(solo.id)).active, false, "a transfer-only booking holds no room");
-  const soloItem = await one("select item_type, unit_price, line_total, status, passengers, luggage, landing_time from booking_items where booking_id = $1", [solo.id]);
+  const soloItem = await one("select item_type, unit_price, line_total, status, passengers, luggage, landing_time, pickup_address from booking_items where booking_id = $1", [solo.id]);
   assert.deepEqual([soloItem.item_type, soloItem.line_total, soloItem.status, soloItem.passengers, soloItem.luggage], ["RIDE", 200000, "PENDING", 3, 3]);
   assert.ok(soloItem.landing_time);
+  assert.equal(soloItem.pickup_address, "12 Nguyễn Huệ, Phan Thiết", "the guest address is stored, trimmed");
   assert.equal((await one("select count(*)::int as n from trips")).n, 0, "no trip request before payment");
   const done = await pay(solo);
   assert.equal(done.status, "processed");

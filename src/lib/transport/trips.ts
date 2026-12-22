@@ -3,6 +3,7 @@ import type { PoolClient } from "pg";
 import { dbQuery, withTransaction } from "../db";
 import { raiseTransportIncident } from "../guarantee/transport";
 import { settleBookingStatus } from "../guarantee/common";
+import { rideRoute } from "../ride-place";
 import { TransportError } from "../transport";
 
 // Dispatch of paid rides (report UC-07). A paid ride item gets one trip, sent to the
@@ -87,6 +88,8 @@ export type PartnerTrip = {
   luggage: number;
   pickupTime: string;
   landingTime: string | null;
+  /** Address typed by the guest in place of the airport/station, when there is one. */
+  pickupAddress: string | null;
   responseDeadline: string;
   arrivedAt: string | null;
   status: TripStatus;
@@ -111,6 +114,7 @@ type TripRow = {
   luggage: number;
   pickup_time: Date;
   landing_time: Date | null;
+  pickup_address: string | null;
   response_deadline: Date;
   arrived_at: Date | null;
   status: TripStatus;
@@ -128,7 +132,8 @@ export async function listPartnerTrips(partnerId: string, limit = 200): Promise<
   const rows = await dbQuery<TripRow>(
     `select t.id, b.code, h.name as hotel_name, b.guest_name, b.guest_phone,
             rf.origin, rf.destination, rf.vehicle_type, coalesce(i.passengers, 1) as passengers,
-            coalesce(i.luggage, 0) as luggage, t.pickup_time, t.landing_time, t.response_deadline,
+            coalesce(i.luggage, 0) as luggage, t.pickup_time, t.landing_time, i.pickup_address,
+            t.response_deadline,
             t.arrived_at, t.status, t.vehicle_id, t.driver_id, v.plate_number,
             d.name as driver_name, d.phone as driver_phone, i.line_total
      from trips t
@@ -156,6 +161,7 @@ export async function listPartnerTrips(partnerId: string, limit = 200): Promise<
     luggage: row.luggage,
     pickupTime: iso(row.pickup_time)!,
     landingTime: iso(row.landing_time),
+    pickupAddress: row.pickup_address,
     responseDeadline: iso(row.response_deadline)!,
     arrivedAt: iso(row.arrived_at),
     status: row.status,
@@ -376,6 +382,10 @@ export type BookedRide = {
   tripId: string | null;
   origin: string;
   destination: string;
+  /** "Ga Phan Thiết → Hotel X": the property's name and the guest's own address already filled in. */
+  route: string;
+  /** Address typed by the guest in place of the airport/station, when there is one. */
+  pickupAddress: string | null;
   vehicleType: string;
   pickupTime: string;
   pickupPassed: boolean;
@@ -395,6 +405,9 @@ export async function loadBookedRides(bookingId: string): Promise<BookedRide[]> 
     trip_id: string | null;
     origin: string;
     destination: string;
+    direction: "to_property" | "from_property";
+    hotel_name: string;
+    pickup_address: string | null;
     vehicle_type: string;
     pickup_time: Date;
     passengers: number;
@@ -407,13 +420,16 @@ export async function loadBookedRides(bookingId: string): Promise<BookedRide[]> 
     driver_phone: string | null;
     plate_number: string | null;
   }>(
-    `select i.id, t.id as trip_id, rf.origin, rf.destination, rf.vehicle_type, i.pickup_time,
+    `select i.id, t.id as trip_id, rf.origin, rf.destination, rf.direction, h.name as hotel_name,
+            i.pickup_address, rf.vehicle_type, i.pickup_time,
             coalesce(i.passengers, 1) as passengers, coalesce(i.luggage, 0) as luggage,
             i.line_total, i.pickup_time <= now() as pickup_passed, i.status, t.status as trip_status,
             case when t.status = 'ASSIGNED' then d.name end as driver_name,
             case when t.status = 'ASSIGNED' then d.phone end as driver_phone,
             case when t.status = 'ASSIGNED' then v.plate_number end as plate_number
      from booking_items i
+     join bookings bk on bk.id = i.booking_id
+     join hotels h on h.id = bk.hotel_id
      join route_fares rf on rf.id = i.route_fare_id
      left join trips t on t.item_id = i.id
      left join drivers d on d.id = t.driver_id
@@ -427,6 +443,11 @@ export async function loadBookedRides(bookingId: string): Promise<BookedRide[]> 
     tripId: row.trip_id,
     origin: row.origin,
     destination: row.destination,
+    route: rideRoute(
+      { origin: row.origin, destination: row.destination, direction: row.direction, pickupAddress: row.pickup_address },
+      row.hotel_name,
+    ),
+    pickupAddress: row.pickup_address,
     vehicleType: row.vehicle_type,
     pickupTime: iso(row.pickup_time)!,
     pickupPassed: row.pickup_passed,

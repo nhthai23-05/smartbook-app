@@ -33,6 +33,7 @@ const ERROR_TEXT: Record<string, string> = {
   database_unavailable: "Hệ thống đặt phòng tạm thời không sẵn sàng.",
   pickup_too_soon: "Giờ đón phải cách hiện tại ít nhất 3 giờ.",
   invalid_pickup_time: "Giờ đón chưa hợp lệ.",
+  invalid_pickup_address: "Địa chỉ đón/trả phải từ 3 đến 200 ký tự.",
   no_vehicle_fits: "Loại xe đã chọn không chở được số khách hoặc hành lý này.",
   route_not_found: "Tuyến xe đã chọn không còn khả dụng. Vui lòng chọn lại.",
 };
@@ -114,6 +115,7 @@ export function BookingForm({ hotel, items, query, initialName = "", initialEmai
                 passengers: ride.passengers,
                 luggage: ride.luggage,
                 landingTime: ride.landingTime,
+                pickupAddress: ride.pickupAddress,
               }]
             : undefined,
         }),
@@ -237,6 +239,10 @@ export function BookingForm({ hotel, items, query, initialName = "", initialEmai
                 hotelId={hotel.id}
                 defaultPassengers={query.adults + query.children}
                 suggestedArrival={query.checkin}
+                stayEnd={query.checkout}
+                checkInTime={hotel.policies.checkIn}
+                checkOutTime={hotel.policies.checkOut}
+                arrivalWindow={arrivalTime}
                 onChange={setRide}
               />
             </div>

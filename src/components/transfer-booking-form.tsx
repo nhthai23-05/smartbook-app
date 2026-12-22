@@ -9,6 +9,7 @@ import { type RideDraft, TransferPicker } from "./transfer-picker";
 const ERROR_TEXT: Record<string, string> = {
   pickup_too_soon: "Giờ đón phải cách hiện tại ít nhất 3 giờ.",
   invalid_pickup_time: "Giờ đón chưa hợp lệ.",
+  invalid_pickup_address: "Địa chỉ đón/trả phải từ 3 đến 200 ký tự.",
   no_vehicle_fits: "Loại xe đã chọn không chở được số khách hoặc hành lý này.",
   route_not_found: "Tuyến xe đã chọn không còn khả dụng. Vui lòng chọn lại.",
   rate_limited: "Bạn thao tác quá nhanh. Vui lòng thử lại sau ít phút.",
@@ -71,6 +72,7 @@ export function TransferBookingForm({
             passengers: ride.passengers,
             luggage: ride.luggage,
             landingTime: ride.landingTime,
+            pickupAddress: ride.pickupAddress,
           }],
           guestName: guestName.trim(),
           guestEmail: guestEmail.trim(),

@@ -1,6 +1,7 @@
 import { PartnerTripActions } from "@/components/partner-trip-actions";
 import { requireRole } from "@/lib/auth-server";
 import { formatDateTime, tripStatusLabel, vnd } from "@/lib/format";
+import { rideRoute } from "@/lib/ride-place";
 import { getPartnerOfUser, loadFleet } from "@/lib/transport/admin";
 import { listPartnerTrips } from "@/lib/transport/trips";
 
@@ -68,7 +69,8 @@ export default async function PartnerTripsPage() {
             <li key={trip.id} className="card p-4" data-testid="trip-card" data-status={trip.status}>
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <p className="font-bold">{trip.origin} → {trip.destination}</p>
+                  <p className="font-bold">{rideRoute(trip, trip.hotelName)}</p>
+                  {trip.pickupAddress ? <p className="mt-0.5 text-xs font-semibold text-teal-dark" data-testid="trip-address">Địa chỉ khách nhập: {trip.pickupAddress}</p> : null}
                   <p className="mt-0.5 text-xs text-muted">
                     Đón {formatDateTime(trip.pickupTime)}
                     {trip.landingTime ? ` · hạ cánh ${formatDateTime(trip.landingTime)}` : ""} · {trip.vehicleType} · {trip.passengers} khách · {trip.luggage} hành lý

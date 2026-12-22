@@ -105,7 +105,7 @@ export function BookingConfirmation({ booking }: { booking: ConfirmationBooking 
                 <li key={ride.id} className="rounded-xl border border-line p-4 text-sm" data-testid="ride-item">
                   <div className="flex items-start justify-between gap-3">
                     <div>
-                      <p className="font-bold">{ride.vehicleType} · {ride.origin} → {ride.destination}</p>
+                      <p className="font-bold">{ride.vehicleType} · {ride.route}</p>
                       <p className="mt-0.5 text-xs text-muted">
                         Đón lúc {formatDateTime(ride.pickupTime)} · {ride.passengers} khách · {ride.luggage} hành lý
                       </p>
@@ -151,7 +151,7 @@ export function BookingConfirmation({ booking }: { booking: ConfirmationBooking 
               rides={booking.rides.map((ride) => ({
                 id: ride.id,
                 tripId: ride.tripId,
-                label: `${ride.vehicleType} · ${ride.origin} → ${ride.destination}`,
+                label: `${ride.vehicleType} · ${ride.route}`,
                 pickupPassed: ride.pickupPassed,
                 tripStatus: ride.tripStatus,
               }))}
