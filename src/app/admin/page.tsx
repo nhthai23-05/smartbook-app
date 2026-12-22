@@ -2,6 +2,7 @@ import Link from "next/link";
 import stats from "@/data/admin-stats.json";
 import { requireRole } from "@/lib/auth-server";
 import { getAdminDashboardData } from "@/lib/admin";
+import { listHostRequests } from "@/lib/host-requests";
 import { formatDate, statusLabel, statusTone, vnd } from "@/lib/format";
 import { Icon, type IconName } from "@/components/icons";
 
@@ -9,8 +10,10 @@ export const metadata = { title: "Tổng quan · Admin" };
 
 export default async function AdminDashboardPage() {
   await requireRole("admin", "/admin");
-  const data = await getAdminDashboardData();
+  const [data, hostRequests] = await Promise.all([getAdminDashboardData(), listHostRequests()]);
   const { counts } = data;
+  const pendingRequests = hostRequests.filter((request) => request.status === "PENDING");
+  const pendingTotal = counts.pendingSubmissions + pendingRequests.length;
   const maxBookings = Math.max(1, ...data.monthly.map((month) => month.bookings));
   const maxRevenue = Math.max(1, ...data.monthly.map((month) => month.revenue));
 
@@ -18,7 +21,7 @@ export default async function AdminDashboardPage() {
     {
       label: "Chỗ nghỉ live",
       value: String(counts.hotelsLive),
-      sub: `${counts.hotelsTotal} tổng · ${counts.pendingSubmissions} chờ duyệt`,
+      sub: `${counts.hotelsTotal} tổng · ${pendingTotal} chờ duyệt`,
       icon: "building",
       tone: "bg-teal/10 text-teal-dark",
     },
@@ -117,15 +120,32 @@ export default async function AdminDashboardPage() {
               Xem tất cả
             </Link>
           </div>
-          {data.pending.length === 0 ? (
+          {data.pending.length === 0 && pendingRequests.length === 0 ? (
             <p className="mt-4 rounded-xl bg-sand p-4 text-sm text-muted">Không có hồ sơ nào đang chờ duyệt.</p>
           ) : (
             <div className="mt-4 space-y-2">
+              {pendingRequests.map((request) => (
+                <Link
+                  key={request.id}
+                  href="/admin/properties#yeu-cau-host"
+                  className="block rounded-xl bg-sand px-3 py-2 hover:bg-sand/70"
+                  data-testid="pending-host-request"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-sm font-bold">{request.propertyName}</p>
+                    <span className="chip chip-gold">Yêu cầu làm host</span>
+                  </div>
+                  <p className="mt-1 text-xs text-muted">
+                    {request.userName} · {request.city} · {request.roomCount} phòng ·{" "}
+                    {formatDate(request.createdAt.slice(0, 10))}
+                  </p>
+                </Link>
+              ))}
               {data.pending.map((submission) => (
                 <div key={submission.id} className="rounded-xl bg-sand px-3 py-2">
                   <div className="flex items-center justify-between gap-2">
                     <p className="text-sm font-bold">{submission.name}</p>
-                    <span className="chip chip-gold">Chờ duyệt</span>
+                    <span className="chip chip-gold">Hồ sơ chỗ nghỉ</span>
                   </div>
                   <p className="mt-1 text-xs text-muted">
                     {submission.hostName} · {submission.city} · {submission.roomCount} phòng ·{" "}

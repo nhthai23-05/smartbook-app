@@ -91,7 +91,7 @@ export async function hostReport(hostId: string, period: Period): Promise<HostRe
     [ids, period.from, period.to],
   );
   const paid = await dbQuery<{ net: number }>(
-    `select coalesce(sum(net_amount), 0)::int as net from payouts
+    `select coalesce(sum(net_amount), 0)::float8 as net from payouts
      where status = 'PAID' and hotel_id = any($1::uuid[])`,
     [ids],
   );
@@ -162,7 +162,7 @@ export async function partnerReport(partnerId: string, period: Period): Promise<
   );
   const partner = await dbQuery<{ violation_count: number }>("select violation_count from partners where id = $1", [partnerId]);
   const paid = await dbQuery<{ net: number }>(
-    "select coalesce(sum(net_amount), 0)::int as net from payouts where status = 'PAID' and partner_id = $1",
+    "select coalesce(sum(net_amount), 0)::float8 as net from payouts where status = 'PAID' and partner_id = $1",
     [partnerId],
   );
   return {
@@ -206,7 +206,7 @@ export async function adminReport(period: Period): Promise<AdminReport> {
     `select count(*)::int as total,
             count(*) filter (where status in ('confirmed', 'partially_cancelled', 'completed'))::int as confirmed,
             count(*) filter (where status = 'cancelled')::int as cancelled,
-            coalesce(sum(total) filter (where status in ('confirmed', 'partially_cancelled', 'completed')), 0)::int as gross,
+            coalesce(sum(total) filter (where status in ('confirmed', 'partially_cancelled', 'completed')), 0)::float8 as gross,
             0 as refunded
      from bookings
      where status not in ('pending_payment', 'expired')
@@ -214,13 +214,13 @@ export async function adminReport(period: Period): Promise<AdminReport> {
     range,
   );
   const refunds = await dbQuery<{ amount: number }>(
-    `select coalesce(sum(amount), 0)::int as amount from refunds
+    `select coalesce(sum(amount), 0)::float8 as amount from refunds
      where status = 'SUCCESS' and (created_at at time zone '${VN}')::date between $1::date and $2::date`,
     range,
   );
   const money = await dbQuery<{ commission: number; net: number }>(
-    `select coalesce(sum(p.commission), 0)::int as commission,
-            coalesce(sum(p.net_amount), 0)::int as net
+    `select coalesce(sum(p.commission), 0)::float8 as commission,
+            coalesce(sum(p.net_amount), 0)::float8 as net
      from payouts p join payout_batches b on b.id = p.batch_id
      where p.status = 'PAID' and (b.approved_at at time zone '${VN}')::date between $1::date and $2::date`,
     range,
@@ -234,8 +234,8 @@ export async function adminReport(period: Period): Promise<AdminReport> {
   const state = await dbQuery<{ open: number; overdue: number; fund: number; penalties: number }>(
     `select count(*) filter (where status in ('OPEN', 'VERIFIED'))::int as open,
             count(*) filter (where status in ('OPEN', 'VERIFIED') and due_at < now())::int as overdue,
-            coalesce(sum(cost_amount) filter (where cost_bearer = 'FUND'), 0)::int as fund,
-            coalesce(sum(penalty), 0)::int as penalties
+            coalesce(sum(cost_amount) filter (where cost_bearer = 'FUND'), 0)::float8 as fund,
+            coalesce(sum(penalty), 0)::float8 as penalties
      from incidents
      where (created_at at time zone '${VN}')::date between $1::date and $2::date`,
     range,

@@ -36,6 +36,27 @@ export default async function AdminFinancePage({ searchParams }: { searchParams:
         </p>
       </div>
 
+      <details className="card p-5" open data-testid="finance-help">
+        <summary className="cursor-pointer font-display text-lg font-extrabold">Đối soát là gì và làm theo thứ tự nào?</summary>
+        <div className="mt-3 space-y-3 text-sm leading-6 text-muted">
+          <p>
+            Khách trả tiền cho <strong className="text-ink">SmartBook</strong> qua cổng thanh toán (VNPay). SmartBook giữ tiền đó rồi mỗi tuần
+            chi lại cho chỗ nghỉ và đối tác xe, sau khi trừ hoa hồng. Trước khi chi, ta phải chắc số liệu của mình trùng với sổ của cổng thanh
+            toán, nếu không có thể chi nhầm hoặc chi thiếu. Việc so hai bên đó gọi là <strong className="text-ink">đối soát</strong>.
+          </p>
+          <ol className="list-decimal space-y-1.5 pl-5">
+            <li><strong className="text-ink">Chọn chu kỳ</strong> (một tuần đã kết thúc) rồi bấm chạy đối soát. Hệ thống lấy mọi thanh toán và hoàn tiền SmartBook đã ghi trong tuần và so với danh sách giao dịch của cổng thanh toán.</li>
+            <li><strong className="text-ink">Xem từng dòng:</strong> “Khớp” là đúng; “Lệch số tiền”, “Lệch trạng thái”, “Cổng không có” hay “SmartBook không có” là dòng cần xử lý. Dòng lệch bị giữ lại, chưa được chi; bạn ghi chú rồi đánh dấu đã xử lý.</li>
+            <li><strong className="text-ink">Bản nháp chi trả:</strong> từ các dòng khớp, hệ thống tính mỗi chỗ nghỉ nhận giá trị phòng đã trả phòng trừ 10%, mỗi đối tác xe nhận giá trị chuyến hoàn thành trừ 15% và tiền phạt (nếu có).</li>
+            <li><strong className="text-ink">Duyệt đợt chi:</strong> hệ thống kiểm lại từng dòng, chuyển khoản mô phỏng kèm mã tham chiếu và gửi thông báo cho người nhận. Duyệt hai lần cũng chỉ chi một lần.</li>
+          </ol>
+          <p className="rounded-lg bg-sand px-3 py-2">
+            Lưu ý khi dùng VNPay sandbox: sandbox chưa trả lời yêu cầu truy vấn giao dịch (mã lỗi 99), nên giao dịch VNPay thật có thể hiện
+            “Cổng không có”. Với cổng thanh toán giả (môi trường phát triển) thì các dòng khớp bình thường.
+          </p>
+        </div>
+      </details>
+
       <form method="get" className="card flex flex-wrap items-center gap-3 p-4">
         <label className="text-sm font-semibold" htmlFor="cycle">Chu kỳ</label>
         <select id="cycle" name="cycle" defaultValue={cycle} className="input max-w-44" data-testid="cycle-select">

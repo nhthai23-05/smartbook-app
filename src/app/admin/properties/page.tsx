@@ -4,6 +4,8 @@ import { getHotelSummaries } from "@/lib/db";
 import { getAdminHostSubmissions } from "@/lib/host";
 import { formatDate, statusLabel, statusTone, typeLabel, vnd } from "@/lib/format";
 import { AdminHostActions } from "@/components/admin-host-actions";
+import { AdminHostRequestList } from "@/components/admin-host-request-list";
+import { listHostRequests } from "@/lib/host-requests";
 
 export const metadata = { title: "Chỗ nghỉ · Admin" };
 
@@ -13,7 +15,12 @@ export default async function AdminPropertiesPage({ searchParams }: { searchPara
   await requireRole("admin", "/admin/properties");
   const { q } = await searchParams;
   const query = (q ?? "").toLowerCase();
-  const [submissions, hotels] = await Promise.all([getAdminHostSubmissions(), getHotelSummaries()]);
+  const [submissions, hotels, hostRequests] = await Promise.all([
+    getAdminHostSubmissions(),
+    getHotelSummaries(),
+    listHostRequests(),
+  ]);
+  const pendingRequests = hostRequests.filter((request) => request.status === "PENDING").length;
   const filtered = query
     ? hotels.filter((hotel) =>
         `${hotel.name} ${hotel.destination.name} ${hotel.type}`.toLowerCase().includes(query),
@@ -26,14 +33,28 @@ export default async function AdminPropertiesPage({ searchParams }: { searchPara
       <div>
         <h1 className="font-display text-2xl font-extrabold">Chỗ nghỉ</h1>
         <p className="mt-1 text-sm text-muted">
-          Duyệt hồ sơ host và theo dõi catalog đang hiển thị.
+          Hai bước duyệt cho một chủ chỗ nghỉ: (1) duyệt yêu cầu làm host để cấp quyền, (2) duyệt hồ sơ chỗ nghỉ để hiển thị công khai. Phía dưới là catalog đang hiển thị.
         </p>
       </div>
+
+      <section id="yeu-cau-host" aria-labelledby="host-requests-title">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 id="host-requests-title" className="font-display text-xl font-extrabold">1. Yêu cầu làm host</h2>
+            <p className="mt-1 text-sm text-muted">
+              {hostRequests.length} yêu cầu · {pendingRequests} đang chờ duyệt. Duyệt xong, tài khoản được cấp quyền host và có thể gửi hồ sơ chỗ nghỉ.
+            </p>
+          </div>
+        </div>
+        <div className="mt-4">
+          <AdminHostRequestList requests={hostRequests} />
+        </div>
+      </section>
 
       <section>
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h2 className="font-display text-xl font-extrabold">Hồ sơ host</h2>
+            <h2 className="font-display text-xl font-extrabold">2. Hồ sơ chỗ nghỉ</h2>
             <p className="mt-1 text-sm text-muted">
               {submissions.length} hồ sơ · {pending} đang chờ duyệt.
             </p>
