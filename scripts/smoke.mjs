@@ -330,7 +330,31 @@ if (email && password) {
     assert.match(body, /invalid_dates/);
   });
 
-  await test("authenticated user can log out", async () => {
+  await test("cross-site logout leaves the session intact", async () => {
+    const { response } = await request("/api/auth/logout", {
+      method: "POST",
+      headers: { Origin: "https://unrelated.invalid", Cookie: cookie },
+      body: new URLSearchParams(),
+    });
+    assert.equal(response.status, 403);
+    const me = await request("/api/auth/me", { headers: { Cookie: cookie } });
+    assert.ok(JSON.parse(me.body).user);
+  });
+
+  await test("form logout stays on the public origin and revokes the session", async () => {
+    const { response } = await request("/api/auth/logout", {
+      method: "POST",
+      headers: { Origin: new URL(BASE).origin, Cookie: cookie },
+      body: new URLSearchParams(),
+    });
+    assert.equal(response.status, 303);
+    assert.equal(response.headers.get("location"), "/");
+    assert.ok(response.headers.getSetCookie().some((item) => item.startsWith("smartbook_session=;")));
+    const me = await request("/api/auth/me", { headers: { Cookie: cookie } });
+    assert.equal(JSON.parse(me.body).user, null);
+  });
+
+  await test("repeated API logout returns no content", async () => {
     const { response } = await request("/api/auth/logout", {
       method: "POST",
       headers: { Cookie: cookie },

@@ -11,9 +11,10 @@ export async function POST(request: Request) {
 
   await destroySession();
 
-  const contentType = request.headers.get("content-type") ?? "";
-  if (contentType.includes("application/x-www-form-urlencoded")) {
-    return NextResponse.redirect(new URL("/", request.url), 303);
+  const contentType = request.headers.get("content-type")?.split(";")[0].trim().toLowerCase();
+  if (contentType === "application/x-www-form-urlencoded" || contentType === "multipart/form-data") {
+    // Behind Railway, request.url can point to the internal Next.js server.
+    return new NextResponse(null, { status: 303, headers: { Location: "/", "Cache-Control": "no-store" } });
   }
   return new NextResponse(null, { status: 204, headers: { "Cache-Control": "no-store" } });
 }

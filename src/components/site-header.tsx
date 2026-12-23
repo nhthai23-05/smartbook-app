@@ -16,6 +16,7 @@ const NAV: { href: string; label: string; icon: IconName }[] = [
 const ROLE_LABEL: Record<string, string> = {
   customer: "Khách",
   host: "Host",
+  partner: "Đối tác",
   admin: "Admin",
 };
 
@@ -84,6 +85,7 @@ export function SiteHeader() {
                 <button
                   type="submit"
                   aria-label="Đăng xuất"
+                  title="Đăng xuất"
                   className="grid h-9 w-9 place-items-center rounded-full border border-white/20 text-white/70 hover:bg-white/10 hover:text-white"
                 >
                   <Icon name="arrowRight" size={16} className="rotate-180" />
