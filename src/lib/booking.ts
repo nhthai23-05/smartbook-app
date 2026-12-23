@@ -67,7 +67,7 @@ export type BookedRow = {
   check_out: string;
   rooms: number;
   expires_at: string | Date | null;
-  user_id?: string;
+  user_id?: string | null;
 };
 
 const BOOKING_COLUMNS = `id, code, nights, room_total, tax_total, total, status,
@@ -189,7 +189,8 @@ export function mergeRooms(requested: RequestedRoom[]) {
 }
 
 export type CreateHeldBooking = {
-  userId: string;
+  userId: string | null;
+  guestHash?: string | null;
   hotelId: string;
   rooms: RequestedRoom[];
   /** Car transfers added to the booking, or the only items of a transfer booking. */
@@ -208,6 +209,7 @@ export type CreateHeldBooking = {
  * A booking with only rides needs no room hold; it waits for payment until expires_at.
  */
 export async function createHeldBooking(input: CreateHeldBooking) {
+  if (!input.userId && !input.guestHash) throw new BookingError("unauthorized", 401);
   const store = holds();
   const bookingId = randomUUID();
   const rooms = mergeRooms(input.rooms);
@@ -227,7 +229,9 @@ export async function createHeldBooking(input: CreateHeldBooking) {
     const outcome = await withTransaction(async (client) => {
       if (input.idempotencyKey) {
         const existing = await client.query<BookedRow>(
-          `select ${BOOKING_COLUMNS} from bookings where user_id = $1 and idempotency_key = $2 limit 1`,
+          `select ${BOOKING_COLUMNS} from bookings
+           where user_id is not distinct from $1 and idempotency_key = $2
+             and (user_id is not null or created_at > now() - interval '24 hours') limit 1`,
           [input.userId, input.idempotencyKey],
         );
         if (existing.rows[0]) return { row: existing.rows[0], duplicate: true };
@@ -384,7 +388,10 @@ export async function createHeldBooking(input: CreateHeldBooking) {
         [
           bookingId,
           input.userId,
-          JSON.stringify({ rooms: totalRooms, rides: rides.length, nights, total, expiresAt: holdExpiresAt }),
+          JSON.stringify({
+            rooms: totalRooms, rides: rides.length, nights, total, expiresAt: holdExpiresAt,
+            guestHash: input.guestHash ?? undefined,
+          }),
         ],
       );
 

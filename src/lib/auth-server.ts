@@ -6,6 +6,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { dbQuery } from "./db";
 import { clientIpFromHeaders } from "./request";
 import {
+  GUEST_COOKIE,
   SESSION_COOKIE,
   SESSION_TTL_SECONDS,
   type AppRole,
@@ -30,6 +31,12 @@ function toUser(row: UserRow): SessionUser {
 
 function tokenHash(token: string) {
   return createHash("sha256").update(token).digest("hex");
+}
+
+/** Guest checkout grants no account privileges. Never use an email or booking code as proof. */
+export async function getGuestCheckoutHash() {
+  const value = (await cookies()).get(GUEST_COOKIE)?.value;
+  return value && /^[a-f0-9]{64}$/.test(value) ? tokenHash(value) : null;
 }
 
 export async function getSessionUser(): Promise<SessionUser | null> {
@@ -114,4 +121,5 @@ export async function destroySession() {
     await dbQuery("delete from sessions where token_hash = $1", [tokenHash(token)]);
   }
   cookieStore.delete(SESSION_COOKIE);
+  cookieStore.delete(GUEST_COOKIE);
 }

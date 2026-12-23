@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getSessionUser } from "@/lib/auth-server";
+import { getGuestCheckoutHash, getSessionUser } from "@/lib/auth-server";
 import { BookingError } from "@/lib/booking";
 import { PaymentError } from "@/lib/payments";
 import { createPaymentSession } from "@/lib/payments/service";
@@ -16,9 +16,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     return NextResponse.json({ error: "invalid_origin" }, { status: 403 });
   }
   const user = await getSessionUser();
-  if (!user) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  const guestHash = await getGuestCheckoutHash();
+  if (!user && !guestHash) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
 
-  const limit = await rateLimit(`pay:${user.id}`, 30, 10 * 60 * 1000);
+  const limit = await rateLimit(`pay:${user?.id ?? clientIp(request)}`, 30, 10 * 60 * 1000);
   if (!limit.allowed) {
     return NextResponse.json(
       { error: "rate_limited" },
@@ -30,7 +31,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (!UUID.test(id)) return NextResponse.json({ error: "invalid_booking_id" }, { status: 400 });
 
   try {
-    const session = await createPaymentSession({ bookingId: id, userId: user.id, ip: clientIp(request) });
+    const session = await createPaymentSession({ bookingId: id, userId: user?.id ?? null, guestHash, ip: clientIp(request) });
     return NextResponse.json({ payment: session });
   } catch (error) {
     if (error instanceof BookingError || error instanceof PaymentError) {

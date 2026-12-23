@@ -12,6 +12,7 @@ type Props = {
   hotel: Hotel;
   items: { room: RoomType; qty: number }[];
   query: SearchQuery;
+  asGuest: boolean;
   initialName?: string;
   initialEmail?: string;
   initialPhone?: string;
@@ -38,7 +39,7 @@ const ERROR_TEXT: Record<string, string> = {
   route_not_found: "Tuyến xe đã chọn không còn khả dụng. Vui lòng chọn lại.",
 };
 
-export function BookingForm({ hotel, items, query, initialName = "", initialEmail = "", initialPhone = "", hasSavedProfile = false }: Props) {
+export function BookingForm({ hotel, items, query, asGuest, initialName = "", initialEmail = "", initialPhone = "", hasSavedProfile = false }: Props) {
   const router = useRouter();
   const nights = nightsBetween(query.checkin, query.checkout);
   const qty = items.reduce((sum, item) => sum + item.qty, 0);
@@ -105,7 +106,8 @@ export function BookingForm({ hotel, items, query, initialName = "", initialEmai
           guestName: guestName.trim(),
           guestEmail: guestEmail.trim(),
           guestPhone: guestPhone.trim(),
-          saveProfile,
+          asGuest,
+          saveProfile: !asGuest && saveProfile,
           arrivalTime,
           requests: requests.trim(),
           rides: wantRide && ride
@@ -121,6 +123,10 @@ export function BookingForm({ hotel, items, query, initialName = "", initialEmai
         }),
       });
 
+      if (response.status === 401 && asGuest) {
+        setError("Phiên đặt phòng đã hết. Hãy bật cookie và tải lại trang để tiếp tục với tư cách khách.");
+        return;
+      }
       if (response.status === 401) {
         router.push(
           `/login?next=${encodeURIComponent(`${window.location.pathname}${window.location.search}`)}`,
@@ -209,16 +215,18 @@ export function BookingForm({ hotel, items, query, initialName = "", initialEmai
           </label>
         </div>
 
-        <label className="mt-4 flex items-start gap-2 text-sm">
-          <input
-            type="checkbox" data-testid="save-profile" className="mt-1 h-4 w-4 accent-teal"
-            checked={saveProfile} onChange={(event) => setSaveProfile(event.target.checked)}
-          />
-          <span>
-            Tôi đồng ý lưu họ tên, email và số điện thoại này cho lần đặt sau.
-            <span className="block text-xs text-muted">Bạn có thể xóa bất cứ lúc nào trong trang Tài khoản.</span>
-          </span>
-        </label>
+        {!asGuest && (
+          <label className="mt-4 flex items-start gap-2 text-sm">
+            <input
+              type="checkbox" data-testid="save-profile" className="mt-1 h-4 w-4 accent-teal"
+              checked={saveProfile} onChange={(event) => setSaveProfile(event.target.checked)}
+            />
+            <span>
+              Tôi đồng ý lưu họ tên, email và số điện thoại này cho lần đặt sau.
+              <span className="block text-xs text-muted">Bạn có thể xóa bất cứ lúc nào trong trang Tài khoản.</span>
+            </span>
+          </label>
+        )}
 
         <div className="mt-5 rounded-xl border border-line p-4">
           <label className="flex items-start gap-2 text-sm font-bold">

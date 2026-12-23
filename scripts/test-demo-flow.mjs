@@ -55,6 +55,7 @@ try {
   const other = await createUser("other", "customer");
 
   let session = host;
+  let guestHash = null;
   // Holds live outside PostgreSQL. The in-process store follows the Redis rules and
   // takes a clock, so the test can let a hold run out without waiting ten minutes.
   let clock = Date.now();
@@ -86,7 +87,7 @@ try {
     "next/server": { NextResponse: Response },
     "node:crypto": { randomUUID },
     "@/lib/db": testDb,
-    "@/lib/auth-server": { getSessionUser: async () => session },
+    "@/lib/auth-server": { getSessionUser: async () => session, getGuestCheckoutHash: async () => guestHash },
     "@/lib/request": { clientIp: () => "fixture", originAllowed: () => true },
     "@/lib/rate-limit": { rateLimit: () => ({ allowed: true }) },
   };
@@ -181,7 +182,7 @@ try {
 
   const { getBookingConfirmation } = load("src/lib/booking-confirmation.ts", {
     "server-only": {},
-    "./auth-server": { requireUser: async () => { assert.ok(session); return session; } },
+    "./auth-server": { ...shared["@/lib/auth-server"], requireUser: async () => { assert.ok(session); return session; } },
     "./booking-sql": load("src/lib/booking-sql.ts"),
     "./db": testDb,
     "./transport/trips": appLoader.load("src/lib/transport/trips.ts"),
@@ -262,6 +263,38 @@ try {
   assert.equal(lost?.refundAmount, slow.total, "the late payment is refunded in full");
   assert.equal((await gatewayReports(slowPayment)).status, "duplicate");
   assert.equal((await getBookingConfirmation(slow.code))?.refundAmount, slow.total, "refunded once");
+  // A guest can pay in the browser that created the hold, without claiming a matching account.
+  session = null;
+  const order = {
+    asGuest: true, hotelId: listing.id, roomTypeId: listing.room_id, rooms: 1, guests: 1,
+    checkIn: format.addDaysISO(checkIn, 10), checkOut: format.addDaysISO(checkOut, 10),
+    guestName: "Anonymous Visitor", guestEmail: guest.email, idempotencyKey: "guest-order-1",
+  };
+  await expectStatus(reserve.POST(send("POST", order)), 401);
+  guestHash = "a".repeat(64);
+  const { booking: anonymous } = await expectStatus(reserve.POST(send("POST", order)), 201);
+  const repeated = await expectStatus(reserve.POST(send("POST", order)), 200);
+  assert.equal(repeated.booking.id, anonymous.id);
+  assert.equal((await getBookingConfirmation(anonymous.code)).asGuest, true);
+  assert.equal(await getBookingConfirmation(receipt.code), null);
+  await expectStatus(cancellation.POST(send("POST", {}), parameter(anonymous.id)), 401);
+  guestHash = "b".repeat(64);
+  assert.equal(await getBookingConfirmation(anonymous.code), null);
+  await expectStatus(payRoute.POST(send("POST", {}), parameter(anonymous.id)), 403);
+  const secondBrowser = await expectStatus(reserve.POST(send("POST", order)), 201);
+  assert.notEqual(secondBrowser.booking.id, anonymous.id);
+  session = guest;
+  guestHash = null;
+  assert.equal(await getBookingConfirmation(anonymous.code), null);
+  await expectStatus(payRoute.POST(send("POST", {}), parameter(anonymous.id)), 403);
+  session = null;
+  guestHash = "a".repeat(64);
+  assert.equal((await gatewayReports(await startPayment(anonymous.id))).outcome, "confirmed");
+  assert.equal((await getBookingConfirmation(anonymous.code)).status, "confirmed");
+  await pg.query("update booking_events set created_at = now() - interval '25 hours' where booking_id = $1", [anonymous.id]);
+  assert.equal(await getBookingConfirmation(anonymous.code), null);
+  await expectStatus(payRoute.POST(send("POST", {}), parameter(anonymous.id)), 403);
+  console.log("PASS guest checkout, retries, browser isolation, payment and expiry");
   console.log("PASS SmartBook synthetic demo flow: submit, approve, find, hold, pay, reopen, cancel and refund, expire, pay late");
 } finally {
   await pg.close();

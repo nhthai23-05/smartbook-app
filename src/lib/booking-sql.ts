@@ -18,3 +18,14 @@ export const ROOM_SUMMARY_JOIN = `
               having count(*) > 0)
            ) as room_name
   ) items on true`;
+
+// Only online guest orders created in this browser can be paid or viewed without
+// login. Walk-ins and bookings whose owner was deleted never receive this grant.
+export const GUEST_BOOKING_ACCESS = `(
+  b.user_id is null and b.channel = 'ONLINE' and exists (
+    select 1 from booking_events e
+    where e.booking_id = b.id and e.event_type = 'created'
+      and e.created_at > now() - interval '24 hours'
+      and e.metadata->>'guestHash' = $3::text
+  )
+)`;

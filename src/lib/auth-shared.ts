@@ -1,3 +1,4 @@
+export const GUEST_COOKIE = "smartbook_checkout";
 export const SESSION_COOKIE = "smartbook_session";
 export const SESSION_TTL_SECONDS = 60 * 60 * 24 * 7;
 

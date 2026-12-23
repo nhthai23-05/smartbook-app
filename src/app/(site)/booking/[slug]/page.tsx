@@ -4,7 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import { BookingForm } from "@/components/booking-form";
 import { AlternativesPanel, dateLabel, priceNote } from "@/components/alternatives-panel";
 import { BookingSteps } from "@/components/booking-steps";
-import { requireUser } from "@/lib/auth-server";
+import { getSessionUser } from "@/lib/auth-server";
 import { getGuestProfile } from "@/lib/guest-profile";
 import { loadHotelBySlug } from "@/lib/data";
 import { nightlyAround } from "@/lib/alternatives";
@@ -61,10 +61,10 @@ export default async function BookingPage({
     .filter((room) => (selection[room.id] ?? 0) > 0)
     .map((room) => ({ room, qty: selection[room.id] }));
   if (items.length !== Object.keys(selection).length) notFound();
-  const user = await requireUser(selectionHref(hotel.slug, selection, query));
-  const profile = hasDatabase() ? await getGuestProfile(user.id).catch(() => null) : null;
+  const user = await getSessionUser();
+  const profile = user && hasDatabase() ? await getGuestProfile(user.id).catch(() => null) : null;
 
-  // Recheck after login without reducing the order. The transaction checks again on submit.
+  // Recheck before checkout without reducing the order. The transaction checks again on submit.
   let issue: string | null;
   try {
     const availability = hasDatabase()
@@ -124,9 +124,19 @@ export default async function BookingPage({
       <div className="mt-4">
         <BookingSteps current={1} />
         <h1 className="font-display text-2xl font-extrabold sm:text-3xl">Hoàn tất đặt phòng</h1>
-        <p className="mt-1 text-sm text-muted">
-          Nhập thông tin khách. Phòng được giữ cho bạn 10 phút để hoàn tất đặt phòng.
-        </p>
+        {user ? (
+          <p className="mt-1 text-sm text-muted">
+            Nhập thông tin khách. Phòng được giữ cho bạn 10 phút để hoàn tất đặt phòng.
+          </p>
+        ) : (
+          <p className="mt-2 text-sm text-muted">
+            Bạn đang đặt phòng với tư cách khách.{" "}
+            <Link className="whitespace-nowrap font-semibold text-teal-dark underline" href={`/login?next=${encodeURIComponent(selectionHref(hotel.slug, selection, query))}`}>
+              Đăng nhập
+            </Link>{" "}
+            trước khi đặt nếu bạn muốn xem và hủy đơn trong tài khoản.
+          </p>
+        )}
       </div>
 
       <div className="mt-6">
@@ -134,8 +144,9 @@ export default async function BookingPage({
           hotel={hotel}
           items={items}
           query={query}
-          initialName={profile?.fullName ?? user.fullName}
-          initialEmail={profile?.email ?? user.email}
+          asGuest={!user}
+          initialName={profile?.fullName ?? user?.fullName}
+          initialEmail={profile?.email ?? user?.email}
           initialPhone={profile?.phone ?? ""}
           hasSavedProfile={Boolean(profile)}
         />

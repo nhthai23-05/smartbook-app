@@ -1,6 +1,7 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { type ConfirmOutcome, BookingError, confirmBooking, sweepExpiredBookings } from "../booking";
+import { GUEST_BOOKING_ACCESS } from "../booking-sql";
 import { dbQuery, withTransaction } from "../db";
 import { getHoldStore } from "../holds";
 import { SITE_URL } from "../site";
@@ -39,7 +40,8 @@ export type PaymentSession = {
  */
 export async function createPaymentSession(input: {
   bookingId: string;
-  userId: string;
+  userId: string | null;
+  guestHash?: string | null;
   ip: string;
 }): Promise<PaymentSession> {
   const gateway = getGateway();
@@ -50,17 +52,20 @@ export async function createPaymentSession(input: {
     const found = await client.query<{
       id: string;
       code: string;
-      user_id: string;
+      user_id: string | null;
+      authorized: boolean;
       status: string;
       total: number;
       locked_price: number | null;
     }>(
-      "select id, code, user_id, status, total, locked_price from bookings where id = $1 for update",
-      [input.bookingId],
+      `select id, code, user_id, status, total, locked_price,
+              (b.user_id = $2 or ${GUEST_BOOKING_ACCESS}) as authorized
+       from bookings b where id = $1 for update`,
+      [input.bookingId, input.userId, input.guestHash ?? null],
     );
     const booking = found.rows[0];
     if (!booking) throw new BookingError("booking_not_found", 404);
-    if (booking.user_id !== input.userId) throw new BookingError("forbidden", 403);
+    if (!booking.authorized) throw new BookingError("forbidden", 403);
     if (booking.status !== "pending_payment") throw new PaymentError("not_payable", 409, { status: booking.status });
 
     const amount = booking.locked_price ?? booking.total;
@@ -96,7 +101,7 @@ export async function createPaymentSession(input: {
     await client.query(
       `insert into booking_events (booking_id, event_type, actor_id, metadata)
        values ($1, 'payment_started', $2, $3::jsonb)`,
-      [input.bookingId, input.userId, JSON.stringify({ txnRef, amount, provider: gateway.name })],
+      [input.bookingId, booking.user_id, JSON.stringify({ txnRef, amount, provider: gateway.name })],
     );
     return { paymentId: payment.rows[0].id, txnRef, amount, code: booking.code };
   });

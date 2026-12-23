@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { dbQuery, hasDatabase } from "@/lib/db";
 import { MAX_ADVANCE_DAYS, MAX_NIGHTS, addDaysISO, parseISODate, todayISO } from "@/lib/format";
-import { getSessionUser } from "@/lib/auth-server";
+import { getGuestCheckoutHash, getSessionUser } from "@/lib/auth-server";
 import { saveGuestProfile } from "@/lib/guest-profile";
 import {
   type BookedRow,
@@ -99,11 +99,6 @@ export async function POST(request: Request) {
     );
   }
 
-  const user = await getSessionUser();
-  if (!user) {
-    return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  }
-
   let body: Record<string, unknown>;
   try {
     body = (await request.json()) as Record<string, unknown>;
@@ -111,6 +106,15 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "invalid_json" }, { status: 400 });
   }
 
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return NextResponse.json({ error: "invalid_json" }, { status: 400 });
+  }
+  // Do not silently turn an expired account checkout into an anonymous order.
+  const guestHash = body.asGuest === true ? await getGuestCheckoutHash() : null;
+  const user = body.asGuest === true ? null : await getSessionUser();
+  if (!user && !guestHash) {
+    return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  }
   const hotelId = text(body.hotelId);
   const checkIn = text(body.checkIn);
   const checkOut = text(body.checkOut);
@@ -125,7 +129,10 @@ export async function POST(request: Request) {
     ? integer(body.guests, 0)
     : Math.max(...rides.map((ride) => ride.passengers));
   const nights = nightsBetween(checkIn, checkOut);
-  const idempotencyKey = text(request.headers.get("idempotency-key") ?? body.idempotencyKey);
+  const key = text(request.headers.get("idempotency-key") ?? body.idempotencyKey);
+  if (guestHash && !rooms?.length) {
+    return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  }
 
   if (!UUID.test(hotelId) || !rooms || !rides || rooms.some((room) => !UUID.test(room.roomTypeId))) {
     return NextResponse.json({ error: "invalid_hotel_or_room" }, { status: 400 });
@@ -161,17 +168,21 @@ export async function POST(request: Request) {
   if (!EMAIL.test(guestEmail)) {
     return NextResponse.json({ error: "invalid_email" }, { status: 400 });
   }
-  if (idempotencyKey && !IDEMPOTENCY.test(idempotencyKey)) {
+  if ((key || guestHash) && !IDEMPOTENCY.test(key)) {
     return NextResponse.json({ error: "invalid_idempotency_key" }, { status: 400 });
   }
 
+  // The unique key is global. Scope guest retries to the issuing browser.
+  const idempotencyKey = guestHash ? `guest:${guestHash}:${key}` : key;
+  const userId = user?.id ?? null;
   if (!hasDatabase()) {
     return NextResponse.json({ error: "database_unavailable" }, { status: 503 });
   }
 
   try {
     const result = await createHeldBooking({
-      userId: user.id,
+      userId,
+      guestHash,
       hotelId,
       rooms,
       rides,
@@ -189,7 +200,7 @@ export async function POST(request: Request) {
     });
 
     // BR-10: only a guest who ticked the consent box has the details kept.
-    if (body.saveProfile === true && !result.duplicate) {
+    if (user && body.saveProfile === true && !result.duplicate) {
       await saveGuestProfile(user.id, { fullName: guestName, email: guestEmail, phone: guestPhone }).catch((error) => {
         console.error("[api/bookings] saving the guest profile failed:", error);
       });
@@ -213,8 +224,10 @@ export async function POST(request: Request) {
       const existing = await dbQuery<BookedRow>(
         `select id, code, nights, room_total, tax_total, total, status,
                 check_in::text as check_in, check_out::text as check_out, rooms, expires_at
-         from bookings where user_id = $1 and idempotency_key = $2 limit 1`,
-        [user.id, idempotencyKey],
+         from bookings
+         where user_id is not distinct from $1 and idempotency_key = $2
+           and (user_id is not null or created_at > now() - interval '24 hours') limit 1`,
+        [userId, idempotencyKey],
       );
       if (existing[0]) return NextResponse.json(await bookingResponse(existing[0], true));
       return NextResponse.json({ error: "idempotency_conflict" }, { status: 409 });

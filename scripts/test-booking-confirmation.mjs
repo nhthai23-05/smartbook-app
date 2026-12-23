@@ -42,6 +42,8 @@ try {
     create table bookings(id text primary key, code text unique, user_id text, hotel_id text,
       check_in date, check_out date, nights int, guests int, rooms int, total int,
       status text, guest_name text, guest_email text, guest_phone text, expires_at timestamptz);
+    alter table bookings add column channel text default 'ONLINE';
+    create table booking_events(booking_id text, event_type text, metadata jsonb, created_at timestamptz);
     create table booking_items(id text primary key, booking_id text, item_type text,
       room_type_id text, quantity int, status text default 'CONFIRMED', check_in date, check_out date,
       created_at timestamptz default now());
@@ -111,7 +113,7 @@ try {
   session = "first";
   const receipt = await lookup.getBookingConfirmation(code);
   assert.deepEqual({ ...receipt }, {
-    id: "b1", expiresAt: null, paymentStatus: null, refundAmount: 0, rides: [], reportableRooms: [], incidents: [],
+    id: "b1", asGuest: false, expiresAt: null, paymentStatus: null, refundAmount: 0, rides: [], reportableRooms: [], incidents: [],
     code, hotelName: "Seaside", roomName: "Double × 2", checkIn: "2027-04-01",
     checkOut: "2027-04-03", nights: 2, guests: 3, rooms: 2, total: 4400000,
     status: "confirmed", guestName: "Demo Guest", guestEmail: "guest@example.test",

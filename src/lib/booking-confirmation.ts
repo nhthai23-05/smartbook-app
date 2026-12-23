@@ -1,6 +1,6 @@
 import "server-only";
-import { requireUser } from "./auth-server";
-import { ROOM_SUMMARY_JOIN } from "./booking-sql";
+import { getGuestCheckoutHash, getSessionUser, requireUser } from "./auth-server";
+import { GUEST_BOOKING_ACCESS, ROOM_SUMMARY_JOIN } from "./booking-sql";
 import { dbQuery } from "./db";
 import { todayISO } from "./format";
 import type { Booking } from "./types";
@@ -13,6 +13,7 @@ export type ConfirmationBooking = Pick<
   | "nights" | "guests" | "rooms" | "total" | "status" | "guestName" | "guestEmail" | "expiresAt"
 > & {
   id: string;
+  asGuest: boolean;
   paymentStatus: "PENDING" | "SUCCESS" | "FAILED" | null;
   refundAmount: number;
   /** Car transfers of the booking, with the driver once one is assigned. */
@@ -27,10 +28,13 @@ export async function getBookingConfirmation(
 ): Promise<ConfirmationBooking | null> {
   if (typeof code !== "string" || !/^[A-Za-z0-9_-]{1,64}$/.test(code)) return null;
 
-  const user = await requireUser(`/booking/confirmation?code=${encodeURIComponent(code)}`);
+  const guestHash = await getGuestCheckoutHash();
+  const user = guestHash
+    ? await getSessionUser()
+    : await requireUser(`/booking/confirmation?code=${encodeURIComponent(code)}`);
   // A code identifies a booking, not its owner. An old stay can outlive the public listing.
   const rows = await dbQuery<Omit<ConfirmationBooking, "expiresAt" | "rides" | "reportableRooms" | "incidents"> & { expiresAt: Date | string | null }>(
-    `select b.id, b.code, h.name as "hotelName", coalesce(items.room_name, '') as "roomName",
+    `select b.id, b.code, b.user_id is null as "asGuest", h.name as "hotelName", coalesce(items.room_name, '') as "roomName",
             b.check_in::text as "checkIn", b.check_out::text as "checkOut",
             b.nights, b.guests, b.rooms, b.total, b.status,
             b.guest_name as "guestName", coalesce(b.guest_email, '') as "guestEmail",
@@ -42,9 +46,9 @@ export async function getBookingConfirmation(
      from bookings b
      join hotels h on h.id = b.hotel_id
      ${ROOM_SUMMARY_JOIN}
-     where b.user_id = $1 and b.code = $2
+     where b.code = $2 and (b.user_id = $1 or ${GUEST_BOOKING_ACCESS})
      limit 1`,
-    [user.id, code],
+    [user?.id ?? null, code, guestHash],
   );
   const row = rows[0];
   if (!row) return null;
@@ -52,8 +56,8 @@ export async function getBookingConfirmation(
     ...row,
     expiresAt: row.expiresAt ? new Date(row.expiresAt).toISOString() : null,
     rides: await loadBookedRides(row.id),
-    reportableRooms: await reportableRooms(row.id),
-    incidents: await loadBookingIncidents(row.id),
+    reportableRooms: row.asGuest ? [] : await reportableRooms(row.id),
+    incidents: row.asGuest ? [] : await loadBookingIncidents(row.id),
   };
 }
 

@@ -81,10 +81,8 @@ const checkin = format.addDaysISO(format.todayISO(), 7);
 const checkout = format.addDaysISO(checkin, 2);
 const search = { checkin, checkout, adults: "2", children: "1", rooms: "2" };
 let stock = { one: 1, small: 3, suite: 4, twin: 2 };
-let nextPath;
-imports["@/lib/auth-server"] = {
-  requireUser: async (url) => { nextPath = url; return {}; },
-};
+let user = null;
+imports["@/lib/auth-server"] = { getSessionUser: async () => user };
 imports["@/lib/data"] = {
   destinations: [], loadHotels: async () => [hotel], loadHotelBySlug: async () => hotel,
 };
@@ -126,7 +124,14 @@ assert.deepEqual(order, { ...search, sel: "twin:2" }, "cheapest eligible room on
 const form = await render(Checkout, order);
 assert.match(form, /2 đêm · 2 phòng · 3 khách/);
 assert.ok(form.includes(format.vnd(452000)), "nightly override may exceed default inventory");
+assert.match(form, /với tư cách khách/);
+assert.doesNotMatch(form, /save-profile/);
+const nextPath = paramsFrom(form, "/login?").next;
 assert.ok(nextPath.startsWith("/booking/demo?"));
+user = { id: "one", email: "one@example.test", fullName: "One" };
+const signedIn = await render(Checkout, order);
+assert.match(signedIn, /save-profile/);
+assert.match(signedIn, /one@example.test/);
 const afterLogin = Object.fromEntries(new URL(nextPath, "https://example.test").searchParams);
 assert.deepEqual(afterLogin, order);
 assert.match(await render(Checkout, { ...order, rooms: undefined }), /2 phòng · 3 khách/);

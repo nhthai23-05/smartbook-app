@@ -34,7 +34,7 @@ export function BookingConfirmation({ booking }: { booking: ConfirmationBooking 
       <div className="card mx-auto max-w-lg p-8 text-center">
         <h1 className="font-display text-2xl font-extrabold">Không tìm thấy đặt phòng</h1>
         <p className="mt-2 text-sm text-muted">
-          Kiểm tra lại đường dẫn và đăng nhập bằng tài khoản đã dùng để đặt phòng.
+          Hãy dùng trình duyệt đã đặt phòng nếu bạn đặt với tư cách khách, hoặc đăng nhập vào tài khoản đã đặt.
         </p>
         <Link href="/account" className="btn btn-primary mt-5">Đặt phòng của tôi</Link>
       </div>
@@ -145,7 +145,7 @@ export function BookingConfirmation({ booking }: { booking: ConfirmationBooking 
             <p className="mt-3 text-xs text-muted">Đã thanh toán trực tuyến.</p>
           ) : null}
 
-          {booking.status !== "pending_payment" && booking.status !== "expired" ? (
+          {!booking.asGuest && booking.status !== "pending_payment" && booking.status !== "expired" ? (
             <BookingIncidents
               bookingId={booking.id}
               rides={booking.rides.map((ride) => ({
@@ -160,8 +160,18 @@ export function BookingConfirmation({ booking }: { booking: ConfirmationBooking 
             />
           ) : null}
 
+          {booking.asGuest && (
+            <p className="mt-4 text-sm text-muted">
+              Bạn đặt với tư cách khách. Hãy lưu mã đặt phòng và đường dẫn này.
+              Bạn có thể xem lại trong cùng trình duyệt trong 24 giờ kể từ khi đặt.
+            </p>
+          )}
           <div className="mt-6 flex flex-wrap gap-3">
-            <Link href="/account" className="btn btn-primary">Đặt phòng của tôi</Link>
+            {booking.asGuest ? (
+              <Link href="/" className="btn btn-primary">Về trang chủ</Link>
+            ) : (
+              <Link href="/account" className="btn btn-primary">Đặt phòng của tôi</Link>
+            )}
             <Link href="/help" className="btn btn-outline">Trung tâm trợ giúp</Link>
           </div>
         </div>

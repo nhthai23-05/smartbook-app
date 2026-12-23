@@ -108,12 +108,13 @@ await test("missing room redirects to hotel rooms", async () => {
   assert.match(response.headers.get("location") ?? "", /#rooms$/);
 });
 
-await test("valid booking page requires login", async () => {
+await test("room checkout opens a guest session without login", async () => {
   const { response } = await request(
     `/booking/${sample.slug}?room=${room.id}&qty=1&checkin=${checkIn}&checkout=${checkOut}`,
   );
-  assert.equal(response.status, 307);
-  assert.match(response.headers.get("location") ?? "", /\/login\?next=/);
+  assert.equal(response.status, 200);
+  const guest = response.headers.getSetCookie().find((value) => value.startsWith("smartbook_checkout="));
+  assert.ok(guest && /HttpOnly/i.test(guest) && /SameSite=Lax/i.test(guest));
 });
 
 await test("host, admin and account require login", async () => {
@@ -210,7 +211,7 @@ await test("payment notifications need a valid signature", async () => {
   assert.match(back.response.headers.get("location") ?? "", /\/account$/);
 });
 
-await test("bookings API requires a session", async () => {
+await test("bookings API rejects a missing session without guest opt-in", async () => {
   const { response, body } = await request("/api/bookings", {
     method: "POST",
     ...json(bookingBody()),
